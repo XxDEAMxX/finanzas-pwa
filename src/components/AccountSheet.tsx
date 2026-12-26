@@ -123,10 +123,6 @@ export function AccountSheet({ initial, onSubmit, onClose }: AccountSheetProps) 
                 Efectivo
               </button>
             </div>
-            <p className="field-hint">
-              Elige <strong>Cuenta</strong> para plataformas o bancos, o <strong>Efectivo</strong>{' '}
-              si guardas dinero físico.
-            </p>
           </div>
 
           <div className="form-block">
@@ -147,7 +143,6 @@ export function AccountSheet({ initial, onSubmit, onClose }: AccountSheetProps) 
                 if (error) setError(null)
               }}
             />
-            <p className="field-hint">Máximo 32 caracteres.</p>
           </div>
 
           <div className="form-block">

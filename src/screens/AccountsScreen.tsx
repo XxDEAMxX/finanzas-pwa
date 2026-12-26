@@ -416,8 +416,7 @@ function AdjustSheet({
       <form className="tx-form" onSubmit={handleSubmit} noValidate>
         <div className="sheet-body tx-body">
           <p className="field-hint rates-help">
-            Fija cuánto dinero tienes realmente en esta cuenta. Ruta registra la diferencia como
-            un ajuste en la trazabilidad.
+            La diferencia queda registrada en la trazabilidad.
           </p>
 
           <div className="form-block">
@@ -691,12 +690,7 @@ export function AccountsScreen({
     <div className="screen">
       <header className="page-head">
         <div>
-          <p className="page-eyebrow">Cuentas</p>
           <h1 className="page-title">Tu dinero por cuenta</h1>
-          <p className="page-sub">
-            Mira cuánto tienes en efectivo y en tus cuentas (Nu, Nequi, Daviplata, Banco y más),
-            y mueve dinero entre ellas.
-          </p>
         </div>
       </header>
 
@@ -753,7 +747,6 @@ export function AccountsScreen({
             <div>
               <span>En físico</span>
               <strong>{formatCurrency(totals.cashDisplay, displayCurrency)}</strong>
-              <small>Efectivo</small>
             </div>
           </div>
           <div className="card accounts-split-card">
@@ -763,7 +756,6 @@ export function AccountsScreen({
             <div>
               <span>En cuentas</span>
               <strong>{formatCurrency(totals.accountsDisplay, displayCurrency)}</strong>
-              <small>Tus cuentas digitales</small>
             </div>
           </div>
         </div>
@@ -774,10 +766,7 @@ export function AccountsScreen({
               <h2 id="accounts-list-title" className="section-heading">
                 Cuentas y plataformas
               </h2>
-              <p className="card-sub">
-                Cada cuenta muestra su saldo real. Crea tus propias cuentas, mueve dinero entre
-                ellas o ajusta el saldo cuando quieras.
-              </p>
+
             </div>
             <button
               type="button"
@@ -818,7 +807,6 @@ export function AccountsScreen({
                     </span>
                     <div className="account-card-info">
                       <h3>{account.name}</h3>
-                      <span>{account.kind === 'cash' ? 'Dinero en físico' : 'Cuenta digital'}</span>
                     </div>
                     <span className={`account-kind-badge is-${account.kind}`}>
                       {account.kind === 'cash' ? 'Físico' : 'Cuenta'}
@@ -912,9 +900,7 @@ export function AccountsScreen({
                 </span>
                 Trazabilidad de movimientos
               </h2>
-              <p className="card-sub">
-                Ingresos, gastos, transferencias y ajustes que afectan tus cuentas.
-              </p>
+
             </div>
           </div>
 

@@ -68,7 +68,6 @@ assert.equal(await page.locator('.tx-sheet .cat-chip.is-selected', { hasText: 'U
 await page.locator('.tx-sheet .amount-field input').fill('185000');
 assert.equal(await page.locator('.tx-sheet input[placeholder="Ej: 12"]').count(), 0, 'sin campo Viajes');
 assert.equal(await page.locator('.tx-sheet input[placeholder="Ej: 6,5"]').count(), 0, 'sin campo Horas');
-assert.ok((await text('.tx-sheet')).includes('cuenta como un viaje'), 'pista de conteo automático');
 await page.locator('.tx-sheet input[maxlength="140"]').fill('Turno de la noche');
 await page.locator('.tx-sheet button[type=submit]').click();
 await page.waitForSelector('.tx-sheet', { state: 'detached' });
@@ -96,7 +95,6 @@ await page.waitForSelector('.tx-sheet');
 assert.equal(await page.locator('.tx-sheet input[placeholder="Ej: 12"]').count(), 0);
 await page.locator('.tx-sheet .cat-chip', { hasText: 'Uber' }).click();
 assert.equal(await page.locator('.tx-sheet input[placeholder="Ej: 12"]').count(), 0, 'Uber no pide viajes');
-assert.ok((await text('.tx-sheet')).includes('cuenta como un viaje'), 'pista de viaje automático');
 await page.locator('.tx-sheet button[type=submit]').click();
 await page.waitForSelector('.tx-sheet', { state: 'detached' });
 await page.waitForTimeout(400);

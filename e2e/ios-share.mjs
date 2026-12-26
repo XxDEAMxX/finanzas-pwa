@@ -39,7 +39,7 @@ await page.locator('.bottom-nav .bnav-item', { hasText: 'Ajustes' }).click();
 await page.waitForSelector('.settings-stack');
 
 // Standalone detectado
-await hasText('.installed-banner', 'Ya estás usando Ruta como app instalada');
+await hasText('.installed-banner', 'Ruta instalada');
 await page.setInputFiles('input[type=file]', seedPath);
 await page.waitForSelector('.confirm-dialog');
 await page.locator('.confirm-dialog').getByRole('button', { name: 'Restaurar copia' }).click();

@@ -132,11 +132,6 @@ export function CategorySheet({
                 Ingreso
               </button>
             </div>
-            {editing ? (
-              <p className="field-hint field-hint-tight">
-                El tipo de una categoría existente no se puede cambiar.
-              </p>
-            ) : null}
           </div>
 
           <div className="form-block">
@@ -161,7 +156,6 @@ export function CategorySheet({
                 if (error) setError(null)
               }}
             />
-            <p className="field-hint">Máximo 24 caracteres.</p>
           </div>
 
           <div className="form-block">

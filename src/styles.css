@@ -1179,6 +1179,10 @@ p {
   grid-area: money;
 }
 
+.area-expenses {
+  grid-area: expenses;
+}
+
 .area-quick {
   grid-area: quick;
 }
@@ -2275,6 +2279,7 @@ p {
     'month'
     'hero'
     'money'
+    'expenses'
     'recent';
   gap: 14px;
   align-items: start;
@@ -5379,6 +5384,7 @@ input[type='date'].input::-webkit-calendar-picker-indicator {
       'month month'
       'hero quick'
       'money quick'
+      'expenses quick'
       'recent quick';
     gap: 18px;
   }
@@ -6320,4 +6326,21 @@ input[type='date'].input::-webkit-calendar-picker-indicator {
   .bnav-item {
     font-size: 0.54rem;
   }
+}
+
+
+.home-expenses-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.home-expenses-card .card-head {
+  margin-bottom: 0;
+}
+
+.home-expenses-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
 }

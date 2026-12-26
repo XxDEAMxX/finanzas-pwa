@@ -84,10 +84,7 @@ function RatesSheet({ rates, onSubmit, onClose }: RatesSheetProps) {
       <form className="tx-form" onSubmit={handleSubmit} noValidate>
         <div className="sheet-body tx-body">
           <p className="field-hint rates-help">
-            Las tasas se actualizan automáticamente desde una fuente pública cuando hay
-            conexión. Si no hay conexión, se mantienen las últimas guardadas. También puedes
-            editarlas manualmente aquí; se usan para el total general, las equivalencias y el
-            convertidor.
+            Se actualizan automáticamente. Sin conexión se usan las últimas guardadas.
           </p>
           <div className="form-block">
             <label className="field-label" htmlFor={`${baseId}-usd`}>
@@ -188,7 +185,6 @@ export function ConverterCard({
               </span>
               Convertidor de monedas
             </h2>
-            <p className="card-sub">Calcula equivalencias entre COP, USD y CAD.</p>
           </div>
           <div className="converter-actions">
             <button

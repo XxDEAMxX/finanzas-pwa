@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import {
   ArrowDownLeft,
-  ArrowRight,
   ArrowUpRight,
   Bike,
   Coins,
@@ -29,7 +28,6 @@ import {
 import {
   addMonths,
   monthLabel,
-  monthLabelCapitalized,
   monthShortYear,
 } from '../lib/dates'
 import {
@@ -39,7 +37,7 @@ import {
   formatCurrency,
   transactionsForView,
 } from '../lib/currencies'
-import { formatNumber, formatPercent, percentChange, pluralize } from '../lib/format'
+import { formatNumber, formatPercent, percentChange } from '../lib/format'
 import { DonutChart } from '../components/DonutChart'
 import { MonthToolbar } from '../components/MonthNav'
 import { TrendChart, TrendLegend } from '../components/TrendChart'
@@ -71,16 +69,10 @@ function DeltaNote({
 }) {
   const delta = percentChange(current, previous)
   if (delta === null) {
-    return (
-      <span className="kpi-foot-muted">
-        {current === 0 && previous === 0
-          ? 'Sin movimientos en ambos meses'
-          : `Sin datos en ${previousLabel}`}
-      </span>
-    )
+    return <span className="kpi-foot-muted">—</span>
   }
   if (Math.abs(delta) < 0.05) {
-    return <span className="kpi-foot-muted">Igual que en {previousLabel}</span>
+    return <span className="kpi-foot-muted">= {previousLabel}</span>
   }
   const up = delta > 0
   const good = goodWhenUp ? delta > 0 : delta < 0
@@ -108,7 +100,7 @@ function KpiCard({
   value: string
   icon: LucideIcon
   tone: 'income' | 'expense' | 'balance' | 'saving'
-  children: ReactNode
+  children?: ReactNode
 }) {
   return (
     <article className={`kpi-card kpi-${tone}`}>
@@ -119,7 +111,7 @@ function KpiCard({
         <span className="kpi-label">{label}</span>
       </div>
       <strong className="kpi-value">{value}</strong>
-      <div className="kpi-foot">{children}</div>
+      {children ? <div className="kpi-foot">{children}</div> : null}
     </article>
   )
 }
@@ -178,9 +170,7 @@ export function Insights({
           <h2 id="trend-title" className="card-title">
             Ingresos vs. gastos
           </h2>
-          <p className="card-sub">
-            Últimos 6 meses hasta {monthLabel(month)} · el mes seleccionado está resaltado
-          </p>
+          <p className="card-sub">Últimos 6 meses</p>
         </div>
         <TrendLegend />
       </div>
@@ -229,12 +219,11 @@ export function Insights({
           <p className="budget-note">
             {budgetRemaining >= 0 ? (
               <>
-                Te quedan <strong>{formatCurrency(budgetRemaining, currency)}</strong> para gastar este mes.
+                Quedan <strong>{formatCurrency(budgetRemaining, currency)}</strong>
               </>
             ) : (
               <>
-                Te pasaste por <strong>{formatCurrency(-budgetRemaining, currency)}</strong>. Ajusta tus gastos
-                o tu presupuesto.
+                Excedido por <strong>{formatCurrency(-budgetRemaining, currency)}</strong>
               </>
             )}
           </p>
@@ -252,10 +241,7 @@ export function Insights({
             </h2>
           </div>
           <div className="insights-budget-body">
-            <p className="budget-note">
-              Define un presupuesto mensual de gastos para ver aquí cuánto llevas usado y cuánto
-              te queda.
-            </p>
+            <p className="budget-note">Sin presupuesto definido.</p>
             <button type="button" className="btn btn-soft btn-sm" onClick={onOpenSettings}>
               Definir presupuesto
             </button>
@@ -268,11 +254,7 @@ export function Insights({
     <div className="screen">
       <header className="page-head">
         <div>
-          <p className="page-eyebrow">Análisis</p>
           <h1 className="page-title">Tus números en detalle</h1>
-          <p className="page-sub">
-            Entiende en qué se va la plata y cuánto te queda después de todos tus gastos.
-          </p>
         </div>
       </header>
 
@@ -294,10 +276,7 @@ export function Insights({
               <ReceiptText size={28} />
             </span>
             <h2 id="insights-empty-title">Sin datos en {monthLabel(month)}</h2>
-            <p>
-              Registra ingresos y gastos de este mes para ver tus indicadores, la distribución
-              de gastos, tu tendencia y el rendimiento de Uber si lo usas.
-            </p>
+            <p>Registra ingresos y gastos para ver tu análisis.</p>
             <div className="empty-state-actions">
               <button type="button" className="btn btn-primary" onClick={onOpenQuickAdd}>
                 <Plus size={18} aria-hidden="true" />
@@ -339,13 +318,7 @@ export function Insights({
               value={summary.income > 0 ? formatPercent(summary.savingsRate, 0) : '—'}
               icon={Coins}
               tone="saving"
-            >
-              <span className="kpi-foot-muted">
-                {summary.income > 0
-                  ? 'Balance neto ÷ ingresos del mes'
-                  : 'Sin ingresos registrados este mes'}
-              </span>
-            </KpiCard>
+            />
           </div>
 
           {trendCard}
@@ -358,16 +331,7 @@ export function Insights({
                   <h2 id="ins-cats-title" className="card-title">
                     Gastos por categoría
                   </h2>
-                  <p className="card-sub">
-                    {monthLabelCapitalized(month)} ·{' '}
-                    {expenseTotals.length === 0
-                      ? 'sin gastos'
-                      : `${expenseTotals.length} ${pluralize(
-                          expenseTotals.length,
-                          'categoría',
-                          'categorías',
-                        )}`}
-                  </p>
+
                 </div>
               </div>
               {expenseDonut.length === 0 ? (
@@ -426,7 +390,6 @@ export function Insights({
                     <h2 id="uber-perf-title" className="card-title">
                       Rendimiento Uber
                     </h2>
-                    <p className="card-sub">{monthLabelCapitalized(month)}</p>
                   </div>
                 </div>
               </div>
@@ -510,7 +473,6 @@ export function Insights({
                         style={{ width: `${Math.min(100, Math.max(0, marginPct))}%` }}
                       />
                     </div>
-                    <p className="margin-note">Ganancia real ÷ ingresos de Uber</p>
                   </div>
                 </>
               )}
@@ -538,8 +500,8 @@ export function Insights({
                   </div>
                   <p className="goal-note">
                     {goalPct >= 100
-                      ? `¡Meta cumplida! Superaste tu meta de ${formatCurrency(uberGoal, currency)}.`
-                      : `Llevas ${formatCurrency(summary.uberIncome, currency)} de ${formatCurrency(uberGoal, currency)}.`}
+                      ? 'Meta cumplida'
+                      : `${formatCurrency(summary.uberIncome, currency)} de ${formatCurrency(uberGoal, currency)}`}
                   </p>
                 </div>
               ) : null}
@@ -551,7 +513,6 @@ export function Insights({
                   <h2 id="income-mix-title" className="card-title">
                     ¿De dónde vienen tus ingresos?
                   </h2>
-                  <p className="card-sub">{monthLabelCapitalized(month)}</p>
                 </div>
               </div>
               {summary.income === 0 ? (
@@ -614,12 +575,6 @@ export function Insights({
             </section>
           </div>
 
-          <p className="insights-note">
-            <ArrowRight size={14} aria-hidden="true" />
-            Los gastos de trabajo (gasolina, mantenimiento, peajes, SOAT y otros que
-            registres como “Trabajo Uber”) se descuentan de tus ingresos de Uber para
-            calcular tu ganancia real.
-          </p>
         </>
       )}
     </div>

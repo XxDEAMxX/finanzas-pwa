@@ -1,4 +1,4 @@
-import { ArrowRight, ReceiptText, Sparkles, TrendingDown, Wallet } from 'lucide-react'
+import { ArrowRight, ReceiptText, TrendingDown, Wallet } from 'lucide-react'
 import type {
   CurrencyCode,
   CurrencyFilter,
@@ -7,7 +7,12 @@ import type {
   Tab,
   Transaction,
 } from '../types'
-import { getMonthTransactions, sortTransactionsDesc, summarize } from '../lib/calc'
+import {
+  categoryTotals,
+  getMonthTransactions,
+  sortTransactionsDesc,
+  summarize,
+} from '../lib/calc'
 import { monthLabel, monthLabelCapitalized } from '../lib/dates'
 import { conversionNote, formatCurrency, transactionsForView } from '../lib/currencies'
 import { accountBalances, accountTotals } from '../lib/accounts'
@@ -75,6 +80,7 @@ export function Dashboard({
     settings.exchangeRates,
   )
   const recent = sortTransactionsDesc(monthTx).slice(0, 6)
+  const expenseTotals = categoryTotals(monthTx, 'expense', settings.customCategories)
   const balanceClass =
     summary.balance > 0 ? 'is-positive' : summary.balance < 0 ? 'is-negative' : ''
 
@@ -82,13 +88,7 @@ export function Dashboard({
     <div className="screen home-screen">
       <header className="page-head">
         <div>
-          <p className="page-eyebrow">{allEmpty ? 'Bienvenido a Ruta' : 'Resumen general'}</p>
           <h1 className="page-title">{title}</h1>
-          <p className="page-sub">
-            {allEmpty
-              ? 'Registra tus ingresos y gastos en segundos.'
-              : `Así van tus finanzas en ${monthLabel(month)}.`}
-          </p>
         </div>
       </header>
 
@@ -105,7 +105,6 @@ export function Dashboard({
             </span>
             <span className="q-text">
               <strong>Ingreso</strong>
-              <small>Salario, ventas…</small>
             </span>
           </button>
           <button
@@ -119,7 +118,6 @@ export function Dashboard({
             </span>
             <span className="q-text">
               <strong>Gasto</strong>
-              <small>Comida, servicios…</small>
             </span>
           </button>
         </div>
@@ -156,19 +154,11 @@ export function Dashboard({
               />
             </svg>
             <div className="welcome-content">
-              <span className="welcome-pill">
-                <Sparkles size={14} aria-hidden="true" />
-                Finanzas personales
-              </span>
               <h2 id="welcome-title" className="welcome-title">
                 Tus finanzas,
                 <br />
                 en orden.
               </h2>
-              <p className="welcome-text">
-                Anota tus ingresos y cada gasto con los botones de arriba. Ruta calcula tu
-                balance y tu ahorro al instante.
-              </p>
             </div>
           </section>
         ) : (
@@ -238,9 +228,7 @@ export function Dashboard({
                     </span>
                     Dinero total
                   </h2>
-                  <p className="card-sub">
-                    Todo tu dinero en las diferentes divisas, convertido a {displayCurrency}.
-                  </p>
+
                 </div>
                 <button
                   type="button"
@@ -264,6 +252,52 @@ export function Dashboard({
                   <strong>{formatCurrency(moneyTotals.accountsDisplay, displayCurrency)}</strong>
                 </span>
               </div>
+            </section>
+
+            <section className="card home-expenses-card area-expenses" aria-labelledby="home-expenses-title">
+              <div className="card-head">
+                <div>
+                  <h2 id="home-expenses-title" className="card-title">
+                    <span className="title-icon">
+                      <TrendingDown size={17} aria-hidden="true" />
+                    </span>
+                    Gastos del mes
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  className="text-btn"
+                  onClick={() => onNavigate('insights')}
+                >
+                  Ver análisis
+                  <ArrowRight size={14} aria-hidden="true" />
+                </button>
+              </div>
+              {expenseTotals.length === 0 ? (
+                <p className="home-expenses-empty">Sin gastos este mes.</p>
+              ) : (
+                <>
+                  <ul className="cat-list">
+                    {expenseTotals.slice(0, 4).map((item) => (
+                      <li key={item.category.id} className="cat-item">
+                        <span
+                          className="cat-dot"
+                          style={{ backgroundColor: item.category.color }}
+                          aria-hidden="true"
+                        />
+                        <span className="cat-name">{item.category.label}</span>
+                        <span className="cat-amount">
+                          {formatCurrency(item.total, displayCurrency)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="cats-foot">
+                    <span>Total gastos</span>
+                    <strong>{formatCurrency(summary.expenses, displayCurrency)}</strong>
+                  </div>
+                </>
+              )}
             </section>
 
             <section className="card recent-card area-recent" aria-labelledby="recent-title">

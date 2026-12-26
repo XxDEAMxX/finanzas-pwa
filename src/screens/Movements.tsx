@@ -144,11 +144,7 @@ export function Movements({
     <div className="screen">
       <header className="page-head">
         <div>
-          <p className="page-eyebrow">Movimientos</p>
           <h1 className="page-title">Tus movimientos</h1>
-          <p className="page-sub">
-            Revisa, edita y depura cada ingreso y gasto que registres.
-          </p>
         </div>
       </header>
 
@@ -172,10 +168,6 @@ export function Movements({
             Sin movimientos{filterCurrency === 'ALL' ? '' : ` en ${filterCurrency}`} en{' '}
             {monthLabel(month)}
           </h2>
-          <p>
-            Cuando registres tus ingresos, gastos o viajes de Uber, aparecerán aquí
-            agrupados por día.
-          </p>
           <div className="empty-state-actions">
             <button type="button" className="btn btn-primary" onClick={onOpenQuickAdd}>
               <Plus size={18} aria-hidden="true" />
@@ -269,7 +261,6 @@ export function Movements({
                 <Search size={26} />
               </span>
               <h2 id="mov-no-results">No encontramos movimientos</h2>
-              <p>Prueba con otra búsqueda o cambia el filtro para ver todos tus movimientos.</p>
               <button type="button" className="btn btn-soft" onClick={resetFilters}>
                 Limpiar filtros
               </button>

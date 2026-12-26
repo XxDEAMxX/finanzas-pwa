@@ -292,13 +292,6 @@ export function TransactionSheet({
                 symbol={currencyMeta(currency).symbol}
               />
             </div>
-            <p className="field-hint">
-              {type === 'income'
-                ? isUber
-                  ? 'Escribe el monto neto que recibiste de Uber (después de la comisión).'
-                  : 'Escribe el monto que recibiste.'
-                : 'Escribe cuánto pagaste.'}
-            </p>
           </div>
 
           {type === 'expense' ? (
@@ -330,11 +323,6 @@ export function TransactionSheet({
                   Trabajo Uber
                 </button>
               </div>
-              {scope === 'work' ? (
-                <p className="field-hint field-hint-tight">
-                  Se descuenta de tus ingresos de Uber para calcular tu ganancia real.
-                </p>
-              ) : null}
             </div>
           ) : null}
 
@@ -384,12 +372,6 @@ export function TransactionSheet({
             </div>
           </div>
 
-          {isUber ? (
-            <p className="field-hint field-hint-tight uber-trip-hint">
-              Cada ingreso que registres en la categoría Uber cuenta como un viaje. El promedio
-              por viaje se calcula automáticamente.
-            </p>
-          ) : null}
 
           <div className="form-block">
             <div className="label-row">
@@ -454,9 +436,6 @@ export function TransactionSheet({
                 )
               })}
             </div>
-            <p className="field-hint">
-              ¿No aparece tu cuenta? Créala en la pestaña <strong>Cuentas</strong>.
-            </p>
           </div>
 
           <div className="form-block">
