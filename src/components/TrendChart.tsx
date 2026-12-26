@@ -93,7 +93,7 @@ export function TrendChart({ series }: TrendChartProps) {
               width={Math.max(groupW - 4, 0)}
               height={plotH + 6}
               rx={12}
-              fill="#F2F7E3"
+              className="trend-highlight"
             />
           )
         })}
@@ -107,7 +107,7 @@ export function TrendChart({ series }: TrendChartProps) {
                 x2={width - pad.right}
                 y1={y}
                 y2={y}
-                stroke={index === 0 ? '#DDE3DA' : '#E9EDE6'}
+                className={index === 0 ? 'trend-axis' : 'trend-grid'}
                 strokeWidth={1}
                 strokeDasharray={index === 0 ? undefined : '3 5'}
               />
@@ -117,7 +117,7 @@ export function TrendChart({ series }: TrendChartProps) {
                 textAnchor="end"
                 fontSize={compact ? 9.5 : 10.5}
                 fontWeight={500}
-                fill="#7C8882"
+                className="trend-tick-label"
               >
                 {formatAxisMoney(tick)}
               </text>
@@ -147,7 +147,7 @@ export function TrendChart({ series }: TrendChartProps) {
                   width={barW}
                   height={incomeH}
                   rx={Math.min(5, barW / 2)}
-                  fill="#17A673"
+                  className="trend-bar-income"
                 />
               ) : null}
               {m.expenses > 0 ? (
@@ -157,7 +157,7 @@ export function TrendChart({ series }: TrendChartProps) {
                   width={barW}
                   height={expenseH}
                   rx={Math.min(5, barW / 2)}
-                  fill="#EE6A5B"
+                  className="trend-bar-expense"
                 />
               ) : null}
               <text
@@ -166,7 +166,7 @@ export function TrendChart({ series }: TrendChartProps) {
                 textAnchor="middle"
                 fontSize={compact ? 10.5 : 11.5}
                 fontWeight={isSelected ? 800 : 500}
-                fill={isSelected ? '#14201B' : '#7C8882'}
+                className={`trend-month-label ${isSelected ? 'is-selected' : ''}`.trim()}
               >
                 {monthShort(m.month)}
               </text>

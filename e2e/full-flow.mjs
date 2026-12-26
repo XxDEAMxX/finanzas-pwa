@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { chromium, webkit, devices } from 'playwright';
+import ExcelJS from 'exceljs';
 import { addTransaction, gotoTab, waitForApp, chooseMonth } from './helpers.mjs';
 import { TXS } from './fixtures.mjs';
 
@@ -70,23 +71,18 @@ await hasText('.hero-amount', '$ 228.600', 'balance');
 assert.ok((await text('.hero-stats')).includes('+$ 1.287.000'), 'ingresos hero');
 assert.ok((await text('.hero-stats')).includes('-$ 1.058.400'), 'gastos hero');
 assert.ok((await text('.hero-stats')).includes('18%'), 'ahorro hero');
-await hasText('.income-main-total', '$ 1.287.000', 'total ingresos del mes');
-const incomeCard = await text('.income-main-card');
-for (const expected of [
-  'Ingresos del mes', 'Uber', 'Salario', 'Bonos', '$ 637.000', '$ 620.000', '$ 30.000',
-  '-$ 142.400', '$ 494.600', '49', '$ 13.000', '26 h', '$ 24.500', '64%', 'Meta Uber',
-  'Ver rendimiento de Uber',
-]) {
-  assert.ok(incomeCard.includes(expected), `tarjeta de ingresos debe incluir "${expected}" → ${incomeCard}`);
-}
-const budgetCard = await text('.budget-card');
-assert.ok(budgetCard.includes('$ 1.058.400') && budgetCard.includes('de $ 1.200.000') && budgetCard.includes('88%') && budgetCard.includes('$ 141.600'), `presupuesto: ${budgetCard}`);
-const catsCard = await text('.cats-card');
-for (const expected of ['Arriendo / Hogar', 'Servicios', 'Mantenimiento', 'Ocio', 'Otros (3)']) {
-  assert.ok(catsCard.includes(expected), `categorías debe incluir "${expected}"`);
-}
+// Inicio debe ser práctico: accesos rápidos, balance y últimos movimientos.
+const quickTextHome = await text('.home-quick');
+assert.ok(quickTextHome.includes('Ingreso') && quickTextHome.includes('Gasto') && quickTextHome.includes('Uber'), 'accesos rápidos: ' + quickTextHome);
+assert.ok(quickTextHome.indexOf('Ingreso') < quickTextHome.indexOf('Gasto') && quickTextHome.indexOf('Gasto') < quickTextHome.indexOf('Uber'), 'orden de accesos rápidos');
+assert.equal(await page.locator('.income-main-card').count(), 0, 'sin tarjeta de ingresos detallada en Inicio');
+assert.equal(await page.locator('.budget-card').count(), 0, 'sin presupuesto en Inicio');
+assert.equal(await page.locator('.cats-card').count(), 0, 'sin categorías de gasto en Inicio');
+assert.equal(await page.locator('.home-grid .tx-row').count(), 6, 'máximo 6 movimientos recientes en Inicio');
 const recentCard = await text('.recent-card');
-assert.ok(recentCard.includes('Tanqueada') && recentCard.includes('Turno de la mañana'));
+for (const expected of ['Tanqueada', 'Turno de la mañana', 'Almuerzo', 'Turno de la tarde', 'Cambio de aceite', 'Día fuerte']) {
+  assert.ok(recentCard.includes(expected), `recientes debe incluir "${expected}" → ${recentCard}`);
+}
 await page.screenshot({ path: `${SHOTS}/final-dash-top.png` });
 await page.evaluate(() => window.scrollTo(0, 640));
 await page.waitForTimeout(300);
@@ -182,6 +178,11 @@ for (const expected of ['$ 494.600', '$ 637.000', '-$ 142.400', '49', '$ 13.000'
 const incomeMixText = await text('.income-mix-list');
 assert.ok(incomeMixText.includes('Uber') && incomeMixText.includes('$ 637.000') && incomeMixText.includes('49%'));
 assert.ok(incomeMixText.includes('Otros ingresos') && incomeMixText.includes('$ 650.000') && incomeMixText.includes('51%'));
+const budgetInsights = await text('.insights-budget');
+for (const expected of ['Presupuesto mensual', '$ 1.060.400', 'de $ 1.200.000', '88%', '$ 139.600']) {
+  assert.ok(budgetInsights.includes(expected), `presupuesto en Análisis debe incluir "${expected}" → ${budgetInsights}`);
+}
+assert.ok(perfText.includes('Meta de ingresos Uber') && perfText.includes('64%'), 'meta de Uber en Análisis: ' + perfText);
 // Verificar que las tarjetas no se solapen (bug de grid corregido)
 const boxes = await page.evaluate(() => {
   const sel = ['.area-ins-cats', '.area-ins-uber', '.area-ins-income'];
@@ -228,7 +229,14 @@ const xlsxPath = `${SHOTS}/Ruta_Finanzas_test.xlsx`;
 await xlsxDownload.saveAs(xlsxPath);
 const xlsxStat = await fs.stat(xlsxPath);
 assert.ok(xlsxStat.size > 8000, 'xlsx generado con contenido');
-log(`Excel descargado (${xlsxStat.size} bytes)`);
+const workbook = new ExcelJS.Workbook();
+await workbook.xlsx.readFile(xlsxPath);
+assert.deepEqual(workbook.worksheets.map((w) => w.name), ['Resumen', 'Movimientos', 'Uber', 'Mensual', 'Categorías']);
+assert.equal(workbook.getWorksheet('Resumen').getCell('A1').value, 'Ruta · Reporte financiero');
+assert.equal(workbook.getWorksheet('Uber').getCell('A1').value, 'Uber · Detalle y rentabilidad');
+assert.equal(workbook.getWorksheet('Resumen').getCell('B7').value, 2277000);
+assert.equal(workbook.getWorksheet('Resumen').getCell('B8').value, 2068400);
+log(`Excel descargado y validado (${xlsxStat.size} bytes, 5 hojas)`);
 await page.locator('.export-ready-sheet .icon-btn').click();
 await page.waitForSelector('.export-ready-sheet', { state: 'detached' });
 

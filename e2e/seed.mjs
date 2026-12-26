@@ -62,7 +62,7 @@ export function buildSeedBackup() {
     kind: 'backup',
     version: 1,
     exportedAt: new Date().toISOString(),
-    settings: { userName: 'Juan Pérez', monthlyBudget: 1200000, uberGoal: 1000000 },
+    settings: { userName: 'Juan Pérez', monthlyBudget: 1200000, uberGoal: 1000000, theme: 'light' },
     transactions,
   }
 }

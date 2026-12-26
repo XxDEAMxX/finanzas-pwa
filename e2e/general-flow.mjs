@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
 import { chromium, webkit, devices } from 'playwright';
 const engine = process.env.BROWSER === 'webkit' ? webkit : chromium;
 const browser = await engine.launch();
@@ -8,6 +9,11 @@ const errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push('PAGEERROR: ' + e.message));
 const text = async (sel) => (await page.locator(sel).first().innerText()).replace(/\s+/g, ' ').trim();
+await fs.mkdir('/tmp/ruta-shots', { recursive: true });
+const goTab = async (name) => {
+  await page.locator('.bottom-nav .bnav-item', { hasText: name }).click();
+  await page.waitForTimeout(350);
+};
 await page.goto(process.env.BASE_URL || 'http://127.0.0.1:4173/', { waitUntil: 'networkidle' });
 await page.waitForSelector('.screen');
 
@@ -22,10 +28,11 @@ await page.locator('.tx-sheet input[maxlength="140"]').fill('Quincena');
 await page.locator('.tx-sheet button[type=submit]').click();
 await page.waitForSelector('.tx-sheet', { state: 'detached' });
 await page.waitForTimeout(300);
-let incomeCard = await text('.income-main-card');
-assert.ok(incomeCard.includes('Salario') && incomeCard.includes('$ 500.000'), 'tarjeta general: ' + incomeCard);
-assert.ok(incomeCard.includes('¿Ganas con Uber?'), 'debe mostrar invitación a Uber: ' + incomeCard);
-assert.ok(!incomeCard.includes('Ganancia real'), 'sin panel de Uber sin datos');
+const recentGeneral = await text('.recent-card');
+assert.ok(recentGeneral.includes('Quincena') && recentGeneral.includes('$ 500.000'), 'recientes: ' + recentGeneral);
+await text('.home-grid');
+assert.equal(await page.locator('.home-grid .income-main-card').count(), 0, 'Inicio sin tarjeta detallada de ingresos');
+assert.equal(await page.locator('.home-grid .income-uber-panel').count(), 0, 'Inicio sin panel de Uber');
 
 // Gasto general
 await page.locator('.fab').click();
@@ -36,14 +43,19 @@ await page.locator('.tx-sheet input[maxlength="140"]').fill('Mercado');
 await page.locator('.tx-sheet button[type=submit]').click();
 await page.waitForSelector('.tx-sheet', { state: 'detached' });
 await page.waitForTimeout(350);
+assert.ok((await text('.hero-stats')).includes('+$ 500.000') && (await text('.hero-stats')).includes('-$ 30.000'));
+const homeAfterExpense = await text('.recent-card');
+assert.ok(homeAfterExpense.includes('Mercado') && homeAfterExpense.includes('-$ 30.000'), 'gasto en recientes: ' + homeAfterExpense);
 
 // 2. Insights sin Uber: tarjeta de rendimiento debe invitar a registrar, no romper
-await page.locator('.bottom-nav .bnav-item', { hasText: 'Análisis' }).click();
-await page.waitForTimeout(600);
+await goTab('Análisis');
+await page.waitForTimeout(400);
 const perfEmpty = await text('.uber-perf-card');
 assert.ok(perfEmpty.includes('Sin ingresos de Uber en diciembre de 2026') && perfEmpty.includes('Registrar Uber'), 'tarjeta Uber vacía: ' + perfEmpty);
-await page.locator('.bottom-nav .bnav-item', { hasText: 'Inicio' }).click();
-await page.waitForTimeout(350);
+const budgetEmpty = await text('.insights-budget');
+assert.ok(budgetEmpty.includes('Presupuesto mensual') && budgetEmpty.includes('Definir presupuesto'), 'presupuesto vacío en Análisis: ' + budgetEmpty);
+await goTab('Inicio');
+await page.waitForTimeout(250);
 
 // 3. Quick "Ingreso de Uber": la categoría Uber está preseleccionada y muestra Viajes/Horas
 await page.locator('.fab').click();
@@ -60,9 +72,19 @@ await page.locator('.tx-sheet input[maxlength="140"]').fill('Turno de la noche')
 await page.locator('.tx-sheet button[type=submit]').click();
 await page.waitForSelector('.tx-sheet', { state: 'detached' });
 await page.waitForTimeout(350);
-incomeCard = await text('.income-main-card');
-assert.ok(incomeCard.includes('Ganancia real') && incomeCard.includes('$ 685.000') && incomeCard.includes('10 viajes'), 'panel Uber: ' + incomeCard);
-assert.ok(!incomeCard.includes('¿Ganas con Uber?'), 'desaparece invitación');
+await text('.home-grid');
+assert.equal(await page.locator('.home-grid .income-uber-panel').count(), 0, 'Inicio sigue simple, sin panel de Uber');
+await goTab('Análisis');
+await page.waitForTimeout(400);
+let perfText = await text('.uber-perf-card');
+for (const expected of ['GANANCIA REAL DE UBER', '$ 185.000', '10', '$ 18.500', '4 h', '$ 46.250']) {
+  assert.ok(perfText.includes(expected), `rendimiento Uber debe incluir "${expected}" → ${perfText}`);
+}
+let mixText = await text('.income-mix-list');
+assert.ok(mixText.includes('Uber') && mixText.includes('$ 185.000') && mixText.includes('27%'), 'mix Uber: ' + mixText);
+assert.ok(mixText.includes('Otros ingresos') && mixText.includes('$ 500.000') && mixText.includes('73%'), 'mix otros: ' + mixText);
+await goTab('Inicio');
+await page.waitForTimeout(250);
 
 // 4. Editar el salario y convertirlo en Uber: aparecen campos, se guarda origen Uber
 await page.locator('.bottom-nav .bnav-item', { hasText: 'Movimientos' }).click();
@@ -77,11 +99,19 @@ await page.locator('.tx-sheet input[placeholder="Ej: 6,5"]').fill('5');
 await page.locator('.tx-sheet button[type=submit]').click();
 await page.waitForSelector('.tx-sheet', { state: 'detached' });
 await page.waitForTimeout(400);
-await page.locator('.bottom-nav .bnav-item', { hasText: 'Inicio' }).click();
-await page.waitForTimeout(400);
-incomeCard = await text('.income-main-card');
-assert.ok(incomeCard.includes('$ 685.000') && incomeCard.includes('30 viajes · 9 h') && incomeCard.includes('$ 22.833') && incomeCard.includes('$ 76.111'), 'Uber tras convertir: ' + incomeCard);
-assert.ok(incomeCard.includes('$ 685.000') && !incomeCard.includes('Salario'), 'ya no hay salario: ' + incomeCard);
+await goTab('Inicio');
+await page.waitForTimeout(250);
+assert.ok((await text('.recent-card')).includes('Quincena'), 'Quincena sigue en recientes');
+assert.equal(await page.locator('.home-grid .income-main-card').count(), 0, 'Inicio simple tras editar');
+await goTab('Análisis');
+await page.waitForTimeout(450);
+perfText = await text('.uber-perf-card');
+for (const expected of ['$ 685.000', '30', '$ 22.833', '9 h', '$ 76.111']) {
+  assert.ok(perfText.includes(expected), `Uber tras convertir debe incluir "${expected}" → ${perfText}`);
+}
+mixText = await text('.income-mix-list');
+assert.ok(mixText.includes('Uber') && mixText.includes('$ 685.000') && mixText.includes('100%'), 'todo Uber: ' + mixText);
+assert.ok(mixText.includes('Otros ingresos') && mixText.includes('$ 0') && mixText.includes('0%'), 'sin otros ingresos: ' + mixText);
 // Guardado en localStorage coherente
 const backup = await page.evaluate(() => JSON.parse(localStorage.getItem('ruta:backup:v1')));
 const quincena = backup.transactions.find((t) => t.description === 'Quincena');
@@ -100,11 +130,20 @@ assert.equal(await page.locator('.tx-sheet input[placeholder="Ej: 12"]').count()
 await page.locator('.tx-sheet button[type=submit]').click();
 await page.waitForSelector('.tx-sheet', { state: 'detached' });
 await page.waitForTimeout(400);
-await page.locator('.bottom-nav .bnav-item', { hasText: 'Inicio' }).click();
-await page.waitForTimeout(400);
-incomeCard = await text('.income-main-card');
-assert.ok(incomeCard.includes('Uber') && incomeCard.includes('$ 500.000') && incomeCard.includes('Bonos') && incomeCard.includes('$ 185.000'), 'mixto: ' + incomeCard);
-assert.ok(incomeCard.includes('20 viajes · 5 h') && incomeCard.includes('$ 25.000') && incomeCard.includes('$ 100.000'), 'métricas solo del Uber restante: ' + incomeCard);
+await goTab('Análisis');
+await page.waitForTimeout(450);
+perfText = await text('.uber-perf-card');
+for (const expected of ['$ 500.000', '20', '$ 25.000', '5 h', '$ 100.000']) {
+  assert.ok(perfText.includes(expected), `Uber restante debe incluir "${expected}" → ${perfText}`);
+}
+mixText = await text('.income-mix-list');
+assert.ok(mixText.includes('Uber') && mixText.includes('$ 500.000') && mixText.includes('73%'), 'mix tras Bonos: ' + mixText);
+assert.ok(mixText.includes('Otros ingresos') && mixText.includes('$ 185.000') && mixText.includes('27%'), 'otros tras Bonos: ' + mixText);
+await goTab('Inicio');
+await page.waitForTimeout(300);
+const recentMixed = await text('.recent-card');
+assert.ok(recentMixed.includes('Turno de la noche') && recentMixed.includes('+$ 185.000'), 'recientes mixtos: ' + recentMixed);
+assert.equal(await page.locator('.home-grid .income-uber-panel').count(), 0, 'Inicio sin panel de Uber al final');
 // el gasto "Mercado" sigue siendo personal
 const mercado = backup.transactions.find((t) => t.description === 'Mercado');
 assert.equal(mercado.type, 'expense');

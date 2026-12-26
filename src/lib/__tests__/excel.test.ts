@@ -4,7 +4,7 @@ import type { Settings, Transaction } from '../../types'
 import { buildWorkbook, excelFilename, XLSX_MIME } from '../excel'
 import { EXCEL_SHEETS } from '../excel'
 
-const SETTINGS: Settings = { userName: 'Juan Pérez', monthlyBudget: 1200000, uberGoal: 1000000 }
+const SETTINGS: Settings = { userName: 'Juan Pérez', monthlyBudget: 1200000, uberGoal: 1000000, theme: 'light' }
 
 const TXS: Transaction[] = [
   {

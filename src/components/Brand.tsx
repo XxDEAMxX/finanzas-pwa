@@ -18,7 +18,7 @@ export function BrandMark({ size = 38, className = '' }: BrandMarkProps) {
       <path
         d="M16.5 46.5C16.5 35 27.5 37.5 33 31.5C38 26 39.5 19.5 47.5 17.5"
         fill="none"
-        stroke="#C6F432"
+        style={{ stroke: 'var(--lime)' }}
         strokeWidth="6.2"
         strokeLinecap="round"
       />

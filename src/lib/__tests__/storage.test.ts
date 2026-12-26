@@ -62,7 +62,7 @@ const TX_B: Transaction = {
   updatedAt: '2026-12-23T15:05:00.000Z',
 }
 
-const SETTINGS: Settings = { userName: 'Juan', monthlyBudget: 1200000, uberGoal: 1000000 }
+const SETTINGS: Settings = { userName: 'Juan', monthlyBudget: 1200000, uberGoal: 1000000, theme: 'dark' }
 
 function deleteDb(): Promise<void> {
   return new Promise((resolve) => {
@@ -146,13 +146,13 @@ describe('almacenamiento local', () => {
     memory.setItem(STORAGE_KEYS.SETTINGS_KEY, '{tampoco')
     const loaded = await loadSnapshot()
     expect(loaded.transactions).toEqual([])
-    expect(loaded.settings).toEqual({ userName: '', monthlyBudget: null, uberGoal: null })
+    expect(loaded.settings).toEqual({ userName: '', monthlyBudget: null, uberGoal: null, theme: 'light' })
     expect(loaded.recovered).toBe(false)
   })
 
   it('guarda una lista vacía al borrar todo', async () => {
     await saveSnapshot([TX_A], SETTINGS)
-    await saveSnapshot([], { userName: '', monthlyBudget: null, uberGoal: null })
+    await saveSnapshot([], { userName: '', monthlyBudget: null, uberGoal: null, theme: 'light' })
     await __resetStorageForTests()
     const loaded = await loadSnapshot()
     // No debe "recuperar" movimientos antiguos: la copia local también quedó vacía.

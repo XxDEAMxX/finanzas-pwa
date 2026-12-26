@@ -56,7 +56,7 @@ export const CATEGORIES: CategoryDef[] = [
     type: 'income',
     source: 'uber',
     icon: Bike,
-    color: '#14201B',
+    color: '#4C6FFF',
   },
   {
     id: 'salario',
@@ -308,7 +308,7 @@ export const FALLBACK_CATEGORIES: Record<
     type: 'income',
     source: 'uber',
     icon: Bike,
-    color: '#14201B',
+    color: '#4C6FFF',
   },
   other_income: {
     id: 'otros_ingresos',

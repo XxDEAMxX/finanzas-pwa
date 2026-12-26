@@ -33,6 +33,7 @@ describe('normalizeSettings', () => {
       userName: 'Juan Pérez',
       monthlyBudget: null,
       uberGoal: null,
+      theme: 'light',
     })
   })
 
@@ -41,6 +42,15 @@ describe('normalizeSettings', () => {
     expect(s.userName).toHaveLength(30)
     expect(s.monthlyBudget).toBe(1200001)
     expect(s.uberGoal).toBeNull()
+    expect(s.theme).toBe('light')
+  })
+
+  it('conserva temas válidos y usa claro ante valores desconocidos', () => {
+    expect(normalizeSettings({ theme: 'dark' }).theme).toBe('dark')
+    expect(normalizeSettings({ theme: 'pink' }).theme).toBe('pink')
+    expect(normalizeSettings({ theme: 'light' }).theme).toBe('light')
+    expect(normalizeSettings({ theme: 'neon' }).theme).toBe('light')
+    expect(normalizeSettings({ theme: 123 }).theme).toBe('light')
   })
 })
 
@@ -143,7 +153,7 @@ describe('normalizeTransaction', () => {
 })
 
 describe('copias de seguridad', () => {
-  const settings = { userName: 'Juan', monthlyBudget: 1200000, uberGoal: 1000000 }
+  const settings = { userName: 'Juan', monthlyBudget: 1200000, uberGoal: 1000000, theme: 'pink' as const }
 
   it('crea y lee una copia válida', () => {
     const backup = createBackupFile([baseTx], settings)

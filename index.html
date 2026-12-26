@@ -35,11 +35,34 @@
     <link rel="apple-touch-startup-image" href="%BASE_URL%splash/splash-828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
     <link rel="apple-touch-startup-image" href="%BASE_URL%splash/splash-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
 
+    <script>
+      // Aplica el tema guardado antes del primer pintado para evitar destellos.
+      (function () {
+        try {
+          var raw = localStorage.getItem('ruta:settings:v1');
+          var saved = raw ? JSON.parse(raw) : null;
+          var theme = saved && saved.theme;
+          document.documentElement.dataset.theme =
+            theme === 'dark' || theme === 'pink' || theme === 'light' ? theme : 'light';
+        } catch (error) {
+          document.documentElement.dataset.theme = 'light';
+        }
+      })();
+    </script>
+
     <style>
       html,
       body {
         margin: 0;
         background: #f2f4ee;
+      }
+      html[data-theme='dark'],
+      html[data-theme='dark'] body {
+        background: #0c1210;
+      }
+      html[data-theme='pink'],
+      html[data-theme='pink'] body {
+        background: #fff3f7;
       }
     </style>
   </head>

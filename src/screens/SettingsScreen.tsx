@@ -1,19 +1,21 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   BadgeCheck,
+  Check,
   Download,
   FileDown,
   FileSpreadsheet,
   FileUp,
   HardDrive,
   LoaderCircle,
+  Palette,
   Share,
   ShieldCheck,
   SquarePlus,
   Trash2,
   User,
 } from 'lucide-react'
-import type { Settings, StorageInfo, Transaction } from '../types'
+import type { Settings, StorageInfo, ThemeName, Transaction } from '../types'
 import { isIOS, isStandalone } from '../lib/delivery'
 import { formatNumber, pluralize } from '../lib/format'
 import { AmountInput } from '../components/AmountInput'
@@ -24,6 +26,7 @@ interface SettingsScreenProps {
   storage: StorageInfo
   exporting: boolean
   onSaveSettings: (next: Settings) => Promise<void>
+  onThemeChange: (theme: ThemeName) => Promise<void> | void
   onExportExcel: () => void
   onExportBackup: () => void
   onImportFile: (file: File) => void
@@ -32,12 +35,19 @@ interface SettingsScreenProps {
 
 const EXCEL_SHEETS = ['Resumen', 'Movimientos', 'Uber', 'Mensual', 'Categorías']
 
+const THEME_OPTIONS: { id: ThemeName; label: string }[] = [
+  { id: 'light', label: 'Claro' },
+  { id: 'dark', label: 'Oscuro' },
+  { id: 'pink', label: 'Rosa' },
+]
+
 export function SettingsScreen({
   transactions,
   settings,
   storage,
   exporting,
   onSaveSettings,
+  onThemeChange,
   onExportExcel,
   onExportBackup,
   onImportFile,
@@ -53,16 +63,19 @@ export function SettingsScreen({
   const [saving, setSaving] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  // Solo se sincroniza cuando cambian los campos del formulario; así, cambiar
+  // el tema no borra lo que el usuario esté escribiendo.
   useEffect(() => {
     setName(settings.userName)
     setBudgetDigits(settings.monthlyBudget ? String(settings.monthlyBudget) : '')
     setGoalDigits(settings.uberGoal ? String(settings.uberGoal) : '')
-  }, [settings])
+  }, [settings.userName, settings.monthlyBudget, settings.uberGoal])
 
   const normalized: Settings = {
     userName: name.trim().slice(0, 30),
     monthlyBudget: budgetDigits ? Number(budgetDigits) : null,
     uberGoal: goalDigits ? Number(goalDigits) : null,
+    theme: settings.theme,
   }
   const dirty =
     normalized.userName !== settings.userName ||
@@ -98,6 +111,50 @@ export function SettingsScreen({
       </header>
 
       <div className="settings-stack">
+        {/* Apariencia */}
+        <section className="card settings-card theme-card" aria-labelledby="theme-title">
+          <div className="card-head">
+            <div>
+              <h2 id="theme-title" className="card-title">
+                <span className="title-icon">
+                  <Palette size={17} aria-hidden="true" />
+                </span>
+                Apariencia
+              </h2>
+              <p className="card-sub">
+                Elige el tema de Ruta. Se aplica al instante y se guarda en este dispositivo.
+              </p>
+            </div>
+          </div>
+          <div className="theme-options" role="group" aria-label="Tema de la aplicación">
+            {THEME_OPTIONS.map((option) => {
+              const selected = settings.theme === option.id
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  className={`theme-option ${selected ? 'is-selected' : ''}`.trim()}
+                  aria-pressed={selected}
+                  onClick={() => {
+                    if (!selected) void onThemeChange(option.id)
+                  }}
+                >
+                  <span className={`theme-preview theme-preview-${option.id}`} aria-hidden="true">
+                    <span className="tp-bg" />
+                    <span className="tp-card" />
+                    <span className="tp-accent" />
+                    <span className="tp-line" />
+                  </span>
+                  <span className="theme-option-label">
+                    {option.label}
+                    {selected ? <Check size={15} aria-hidden="true" /> : null}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+
         {/* Perfil y metas */}
         <form className="card settings-card" onSubmit={handleSave} noValidate>
           <div className="card-head">
@@ -401,7 +458,7 @@ export function SettingsScreen({
         </section>
 
         <footer className="settings-footer">
-          <span>Ruta 1.1.0</span>
+          <span>Ruta 1.2.0</span>
           <span aria-hidden="true">·</span>
           <span>Hecho para tu día a día</span>
         </footer>

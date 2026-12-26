@@ -8,15 +8,24 @@ App web instalable (PWA) para llevar tu contabilidad personal: **gastos, ingreso
 
 ## ¿Qué puedes hacer?
 
+- **Inicio práctico y rápido:** nada de tarjetas de más. Al abrir la app tienes los accesos rápidos **Ingreso / Gasto / Uber**, el balance del mes y tus últimos movimientos. El presupuesto, los desgloses y el rendimiento de Uber están en **Análisis**.
+- **Tres temas:** **Claro**, **Oscuro** y **Rosa**. Se cambian al instante desde **Ajustes → Apariencia**, se guardan en el dispositivo y se incluyen en las copias de seguridad.
 - **Registrar en segundos** tus ingresos (Uber, salario, negocio, ventas, bonos, propinas, préstamos, regalos u otros) y tus gastos personales o del trabajo.
 - **Uber como una categoría más (opcional):** si registras un ingreso en la categoría **Uber**, puedes añadir viajes y horas; Ruta calcula tus ingresos de Uber, gastos de trabajo, **ganancia real** (ingresos de Uber − gastos de trabajo), promedio por viaje, promedio por hora y margen real. Si no usas Uber, la app funciona igual de completa.
 - **Separar gastos de trabajo y personales:** gasolina, mantenimiento, peajes, parqueadero, lavado, SOAT/tecnomecánica, celular/datos, repuestos; y alimentación, arriendo/hogar, servicios, transporte, salud, educación, ocio, ropa, familia, deudas.
-- **Dashboard mensual:** balance, ingresos por categoría (con un panel de Uber cuando hay datos), gastos, tasa de ahorro, presupuesto mensual, meta de ingresos Uber opcional, gastos por categoría y últimos movimientos.
+- **Análisis:** indicadores del mes, presupuesto mensual, gastos por categoría, composición de ingresos, rendimiento de Uber (si lo usas) con meta opcional, y tendencia de 6 meses.
 - **Movimientos:** filtros por tipo, búsqueda por categoría/nota/monto, edición, eliminación con **Deshacer**, agrupación por día y totales del día.
-- **Análisis:** indicadores vs. mes anterior, tendencia de 6 meses, distribución de gastos, composición de ingresos y rendimiento de Uber si lo usas.
 - **Exportar a Excel** con 5 hojas: Resumen, Movimientos, Uber, Mensual y Categorías.
 - **Copias de seguridad** en JSON para restaurar o pasar tus datos a otro dispositivo.
 - **PWA instalable en iPhone:** pantalla completa, ícono propio, pantallas de carga de iOS y funcionamiento **offline**.
+
+### Temas
+
+- **Claro:** fondo cálido con acento lima (tema por defecto).
+- **Oscuro:** fondo verde-carbón, superficies oscuras y acento lima; ideal para usar de noche.
+- **Rosa:** fondo rosa claro, acento rosa fuerte y tarjetas oscuras en tono ciruela.
+
+El tema se aplica al instante sin recargar y se guarda en `localStorage` junto con las preferencias. Al restaurar una copia de seguridad se aplica el tema que contiene el archivo; al borrar todos los datos se vuelve al tema claro.
 
 ---
 
@@ -154,7 +163,7 @@ ruta-finanzas/
 npm test
 ```
 
-44 pruebas que cubren fechas, formato COP, cálculos (balance, ganancia real de Uber, promedios, categorías, tendencias), validación y migración de backups, almacenamiento con recuperación desde el espejo local y estructura/contenido del Excel.
+45 pruebas que cubren fechas, formato COP, cálculos (balance, ganancia real de Uber, promedios, categorías, tendencias), validación y migración de backups, normalización de temas, almacenamiento con recuperación desde el espejo local y estructura/contenido del Excel.
 
 ### End-to-end (Playwright)
 
@@ -175,9 +184,13 @@ node e2e/desktop.mjs
 # Simulación de iPhone standalone con Web Share API nivel 2 (compartir Excel y JSON)
 node e2e/ios-share.mjs
 
-# Flujo general sin Uber: invitación a Uber, cambio de categoría en el formulario
+# Flujo general sin Uber: cambio de categoría en el formulario
 # (Salario → Uber → Bonos), campos de viajes/horas y coherencia del respaldo
 node e2e/general-flow.mjs
+
+# Temas: cambio inmediato Claro/Oscuro/Rosa, persistencia tras recarga,
+# respaldo con tema, restauración y borrado; conserva el formulario sin guardar
+node e2e/theme-flow.mjs
 ```
 
 Los scripts guardan capturas y archivos de prueba en `/tmp/ruta-shots`. En una máquina nueva instala los navegadores con `npx playwright install chromium webkit --with-deps`.
@@ -186,11 +199,12 @@ Los scripts guardan capturas y archivos de prueba en `/tmp/ruta-shots`. En una m
 
 - `npm run build`: correcto; PWA con ~2 MB precargados y `sw.js` generado.
 - `npm run build:pages` (base `/finanzas-pwa/`): manifest, `start_url`, `scope`, íconos, splash, service worker y fallback offline verificados en Chromium y WebKit; el flujo completo también pasa sirviendo la app bajo `/finanzas-pwa/`.
-- `npm test`: 44/44 pruebas superadas.
+- `npm test`: 45/45 pruebas superadas.
 - Flujo completo móvil: superado en **Chromium** y en **WebKit** (Safari), incluido modo offline y exportación.
 - Escritorio 1440×1000: sin desbordamiento horizontal; descarga directa de Excel.
 - Simulación iOS Share: Excel y JSON compartidos con nombre y MIME correctos; cancelación manejada.
 - Flujo general sin Uber y cambios de categoría (Salario → Uber → Bonos): superado en Chromium y WebKit.
+- Flujo de temas (Claro, Oscuro, Rosa; persistencia, respaldo/restauración y formulario sin guardar): superado en Chromium y WebKit.
 - Lighthouse (versión de producción): **Performance 99, Accessibility 100, Best Practices 100**.
 - Archivo Excel validado con ExcelJS: 5 hojas, valores correctos, filtros `A4:K22` / `A4:M6` / `A4:G19`, fórmulas de totales y formatos de moneda/porcentaje.
 

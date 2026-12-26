@@ -5,6 +5,7 @@ import type {
   Settings,
   StorageInfo,
   Tab,
+  ThemeName,
   ToastAction,
   ToastMessage,
   Transaction,
@@ -55,6 +56,12 @@ interface TxFormState {
   initial?: Transaction
   seed?: TxFormSeed
   formKey: number
+}
+
+const THEME_META_COLOR: Record<ThemeName, string> = {
+  light: '#14201B',
+  dark: '#0C1210',
+  pink: '#FF5F9E',
 }
 
 function seedForKind(kind: QuickAddKind): TxFormSeed {
@@ -198,6 +205,19 @@ export default function App() {
     window.scrollTo(0, 0)
   }, [tab])
 
+  // Aplica el tema al documento y actualiza el color de la barra del navegador/iOS.
+  useEffect(() => {
+    if (!loaded) return
+    const theme = settings.theme
+    document.documentElement.dataset.theme = theme
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', THEME_META_COLOR[theme])
+    document
+      .querySelector('meta[name="color-scheme"]')
+      ?.setAttribute('content', theme === 'dark' ? 'dark' : 'light')
+  }, [settings.theme, loaded])
+
   const commit = useCallback(
     async (nextTxs: Transaction[], nextSettings: Settings = settingsRef.current) => {
       txsRef.current = nextTxs
@@ -302,6 +322,15 @@ export default function App() {
       if (res.idbOk || res.localOk) showToast('Preferencias guardadas')
     },
     [commit, showToast],
+  )
+
+  const handleThemeChange = useCallback(
+    async (theme: ThemeName) => {
+      if (settingsRef.current.theme === theme) return
+      // Sin toast: el cambio de tema es la confirmación visual inmediata.
+      await commit(txsRef.current, { ...settingsRef.current, theme })
+    },
+    [commit],
   )
 
   const revokeExcelUrl = useCallback(() => {
@@ -519,10 +548,12 @@ export default function App() {
           {tab === 'insights' ? (
             <Insights
               transactions={transactions}
+              settings={settings}
               month={month}
               onMonthChange={setMonth}
               onOpenMonthPicker={openMonthPicker}
               onOpenQuickAdd={openQuickAdd}
+              onOpenSettings={() => navigate('settings')}
             />
           ) : null}
           {tab === 'settings' ? (
@@ -532,6 +563,7 @@ export default function App() {
               storage={storage}
               exporting={exporting}
               onSaveSettings={handleSaveSettings}
+              onThemeChange={(theme) => handleThemeChange(theme)}
               onExportExcel={() => void handleExportExcel()}
               onExportBackup={() => void handleExportBackup()}
               onImportFile={(file) => void handleImportFile(file)}

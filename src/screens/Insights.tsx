@@ -7,12 +7,14 @@ import {
   Bike,
   Clock,
   Coins,
+  Flag,
   Plus,
   ReceiptText,
+  Target,
   Timer,
   Wallet,
 } from 'lucide-react'
-import type { Transaction } from '../types'
+import type { Settings, Transaction } from '../types'
 import {
   categoryTotals,
   donutItems,
@@ -42,10 +44,12 @@ import { TrendChart, TrendLegend } from '../components/TrendChart'
 
 interface InsightsProps {
   transactions: Transaction[]
+  settings: Settings
   month: string
   onMonthChange: (month: string) => void
   onOpenMonthPicker: () => void
   onOpenQuickAdd: () => void
+  onOpenSettings: () => void
 }
 
 function DeltaNote({
@@ -116,10 +120,12 @@ function KpiCard({
 
 export function Insights({
   transactions,
+  settings,
   month,
   onMonthChange,
   onOpenMonthPicker,
   onOpenQuickAdd,
+  onOpenSettings,
 }: InsightsProps) {
   const monthTx = getMonthTransactions(transactions, month)
   const summary = summarize(monthTx, month)
@@ -137,6 +143,11 @@ export function Insights({
   const uberIncomePct = summary.income > 0 ? (summary.uberIncome / summary.income) * 100 : 0
   const otherIncomePct = summary.income > 0 ? (summary.otherIncome / summary.income) * 100 : 0
   const monthHasData = monthTx.length > 0
+  const budget = settings.monthlyBudget
+  const budgetPct = budget && budget > 0 ? (summary.expenses / budget) * 100 : 0
+  const budgetRemaining = budget ? budget - summary.expenses : 0
+  const uberGoal = settings.uberGoal
+  const goalPct = uberGoal && uberGoal > 0 ? (summary.uberIncome / uberGoal) * 100 : 0
 
   const trendCard = hasTrendData ? (
     <section className="card trend-card" aria-labelledby="trend-title">
@@ -154,6 +165,82 @@ export function Insights({
       <TrendChart series={series} />
     </section>
   ) : null
+
+  const budgetCard =
+    budget && budget > 0 && monthHasData ? (
+      <section className="card insights-budget" aria-labelledby="ins-budget-title">
+        <div className="insights-budget-head">
+          <h2 id="ins-budget-title" className="card-title">
+            <span className="title-icon">
+              <Target size={17} aria-hidden="true" />
+            </span>
+            Presupuesto mensual
+          </h2>
+          <span
+            className={`status-pill ${
+              budgetPct > 100 ? 'is-danger' : budgetPct >= 80 ? 'is-warn' : 'is-ok'
+            }`}
+          >
+            {formatPercent(budgetPct, 0)}
+          </span>
+        </div>
+        <div className="insights-budget-body">
+          <div className="budget-numbers">
+            <strong>{formatMoney(summary.expenses)}</strong>
+            <span>de {formatMoney(budget)}</span>
+          </div>
+          <div
+            className="progress progress-lg"
+            role="progressbar"
+            aria-label="Avance del presupuesto mensual de gastos"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(Math.min(100, Math.max(0, budgetPct)))}
+          >
+            <span
+              className={
+                budgetPct > 100 ? 'fill-danger' : budgetPct >= 80 ? 'fill-warn' : 'fill-dark'
+              }
+              style={{ width: `${Math.min(100, Math.max(0, budgetPct))}%` }}
+            />
+          </div>
+          <p className="budget-note">
+            {budgetRemaining >= 0 ? (
+              <>
+                Te quedan <strong>{formatMoney(budgetRemaining)}</strong> para gastar este mes.
+              </>
+            ) : (
+              <>
+                Te pasaste por <strong>{formatMoney(-budgetRemaining)}</strong>. Ajusta tus gastos
+                o tu presupuesto.
+              </>
+            )}
+          </p>
+        </div>
+      </section>
+    ) : (
+      !budget && monthHasData ? (
+        <section className="card insights-budget insights-budget-empty" aria-labelledby="ins-budget-empty-title">
+          <div className="insights-budget-head">
+            <h2 id="ins-budget-empty-title" className="card-title">
+              <span className="title-icon">
+                <Target size={17} aria-hidden="true" />
+              </span>
+              Presupuesto mensual
+            </h2>
+          </div>
+          <div className="insights-budget-body">
+            <p className="budget-note">
+              Define un presupuesto mensual de gastos para ver aquí cuánto llevas usado y cuánto
+              te queda.
+            </p>
+            <button type="button" className="btn btn-soft btn-sm" onClick={onOpenSettings}>
+              Definir presupuesto
+            </button>
+          </div>
+        </section>
+      ) : null
+    )
 
   return (
     <div className="screen">
@@ -231,6 +318,7 @@ export function Insights({
           </div>
 
           {trendCard}
+          {budgetCard}
 
           <div className="insights-grid">
             <section className="card cats-card area-ins-cats" aria-labelledby="ins-cats-title">
@@ -409,6 +497,35 @@ export function Insights({
                   </div>
                 </>
               )}
+
+              {uberGoal && uberGoal > 0 ? (
+                <div className="goal-block uber-perf-goal">
+                  <div className="goal-top">
+                    <span>
+                      <Flag size={14} aria-hidden="true" /> Meta de ingresos Uber
+                    </span>
+                    <strong>{formatPercent(goalPct, 0)}</strong>
+                  </div>
+                  <div
+                    className="progress"
+                    role="progressbar"
+                    aria-label="Avance de la meta mensual de ingresos de Uber"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(Math.min(100, Math.max(0, goalPct)))}
+                  >
+                    <span
+                      className={goalPct >= 100 ? 'fill-success' : 'fill-lime'}
+                      style={{ width: `${Math.min(100, Math.max(0, goalPct))}%` }}
+                    />
+                  </div>
+                  <p className="goal-note">
+                    {goalPct >= 100
+                      ? `¡Meta cumplida! Superaste tu meta de ${formatMoney(uberGoal)}.`
+                      : `Llevas ${formatMoney(summary.uberIncome)} de ${formatMoney(uberGoal)}.`}
+                  </p>
+                </div>
+              ) : null}
             </section>
 
             <section className="card income-card area-ins-income" aria-labelledby="income-mix-title">

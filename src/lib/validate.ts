@@ -4,15 +4,23 @@ import type {
   IncomeSource,
   PaymentMethod,
   Settings,
+  ThemeName,
   Transaction,
 } from '../types'
 import { CATEGORIES, canonicalCategoryId, isPaymentMethod } from './categories'
 import { isValidDateKey, todayKey } from './dates'
 
+export const THEME_NAMES: ThemeName[] = ['light', 'dark', 'pink']
+
+export function isThemeName(value: unknown): value is ThemeName {
+  return value === 'light' || value === 'dark' || value === 'pink'
+}
+
 export const DEFAULT_SETTINGS: Settings = {
   userName: '',
   monthlyBudget: null,
   uberGoal: null,
+  theme: 'light',
 }
 
 export function newId(): string {
@@ -64,7 +72,8 @@ export function normalizeSettings(raw: unknown): Settings {
     typeof goalRaw === 'number' && Number.isFinite(goalRaw) && goalRaw > 0
       ? Math.round(goalRaw)
       : null
-  return { userName, monthlyBudget, uberGoal }
+  const theme: ThemeName = isThemeName(raw.theme) ? raw.theme : 'light'
+  return { userName, monthlyBudget, uberGoal, theme }
 }
 
 /**

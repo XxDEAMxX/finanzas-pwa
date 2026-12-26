@@ -1,4 +1,5 @@
 export type TxType = 'income' | 'expense'
+export type ThemeName = 'light' | 'dark' | 'pink'
 export type IncomeSource = 'uber' | 'other'
 export type ExpenseScope = 'personal' | 'work'
 export type PaymentMethod =
@@ -37,6 +38,8 @@ export interface Settings {
   monthlyBudget: number | null
   /** Meta mensual de ingresos de Uber. null = sin meta. */
   uberGoal: number | null
+  /** Tema visual de la app. */
+  theme: ThemeName
 }
 
 export interface BackupFile {
