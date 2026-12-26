@@ -14,6 +14,8 @@ const context = await browser.newContext({
   deviceScaleFactor: 2,
   locale: 'es-CO',
   timezoneId: 'America/Bogota',
+  // Sin service worker para que el mock de tasas sea determinista en todos los motores.
+  serviceWorkers: 'block',
 });
 const page = await context.newPage();
 const errors = [];
@@ -35,6 +37,48 @@ const waitText = async (sel, expected, timeout = 7000) => {
   assert.fail(`${sel}: no contiene "${expected}" en "${last}"`);
 };
 const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('ruta:backup:v1')));
+const waitForRates = async (usdCop, cadCop, timeout = 8000) => {
+  const start = Date.now();
+  let last = null;
+  while (Date.now() - start < timeout) {
+    last = await stored();
+    const r = last?.settings?.exchangeRates;
+    if (r && r.usdCop === usdCop && r.cadCop === cadCop && last.settings.exchangeRatesUpdatedAt) return last;
+    await page.waitForTimeout(100);
+  }
+  assert.fail(`Tasas no actualizadas a ${usdCop}/${cadCop}: ${JSON.stringify(last?.settings?.exchangeRates)}`);
+};
+
+// Simula la fuente pública de tasas para que la prueba sea determinista.
+let mockRates = { cop: 4000, cad: 1.3793103448 }; // 1 USD = 4000 COP; 1 CAD = 2900 COP
+const rateUpdateUnix = Math.floor(Date.now() / 1000);
+await page.route(/open\.er-api\.com|exchangerate-api\.com|currency-api/, async (route) => {
+  const url = route.request().url();
+  if (url.includes('open.er-api.com')) {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        result: 'success',
+        base_code: 'USD',
+        time_last_update_unix: rateUpdateUnix,
+        rates: { USD: 1, COP: mockRates.cop, CAD: mockRates.cad },
+      }),
+    });
+  } else if (url.includes('exchangerate-api.com')) {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ base: 'USD', date: '2026-12-26', rates: { COP: mockRates.cop, CAD: mockRates.cad } }),
+    });
+  } else {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ date: '2026-12-26', usd: { cop: mockRates.cop, cad: mockRates.cad } }),
+    });
+  }
+});
 const closeToast = async () => {
   const btn = page.locator('.toast-close');
   if (await btn.count()) {
@@ -94,6 +138,11 @@ const addTx = async ({ kind, currency, amount, category, description, date }) =>
 
 await page.goto(BASE, { waitUntil: 'networkidle' });
 await page.waitForSelector('.screen');
+
+// 0. Las tasas se actualizan automáticamente desde la fuente pública al cargar
+const initialBackup = await waitForRates(4000, 2900);
+assert.equal(initialBackup.settings.exchangeRatesSource, 'open.er-api.com');
+assert.ok(initialBackup.settings.exchangeRatesUpdatedAt, 'fecha de actualización guardada');
 
 // 1. Ahorros: estado vacío y totales en cero
 await goSavings();
@@ -176,6 +225,7 @@ assert.ok(hero.includes('$ 1.234.550'), 'total general con nuevas tasas: ' + her
 assert.ok((await text('.converter-rates-line')).includes('$ 4.100') && (await text('.converter-rates-line')).includes('$ 3.000'), 'tasas visibles actualizadas');
 let backup = await stored();
 assert.deepEqual(backup.settings.exchangeRates, { usdCop: 4100, cadCop: 3000 });
+assert.equal(backup.settings.exchangeRatesSource, 'manual');
 assert.equal(backup.settings.savingsAccounts.length, 3);
 assert.equal(backup.settings.savingsMovements.length, 3);
 await page.screenshot({ path: `${SHOTS}/savings-converter.png` });
@@ -305,6 +355,35 @@ assert.ok(hero.includes('$ 1.114.550'), 'total general tras eliminar cuenta: ' +
 backup = await stored();
 assert.equal(backup.settings.savingsAccounts.length, 2);
 assert.equal(backup.settings.savingsMovements.filter((m) => m.accountId === 'acc_cad').length, 0);
+
+// 12. Actualizar tasas desde la fuente pública
+mockRates = { cop: 4200, cad: 1.4 }; // 1 USD = 4200 COP; 1 CAD = 3000 COP
+await page.getByRole('button', { name: /Actualizar/ }).click();
+await waitText('.toast-text', 'Tasas de cambio actualizadas');
+await closeToast();
+const updatedBackup = await waitForRates(4200, 3000);
+assert.equal(updatedBackup.settings.exchangeRatesSource, 'open.er-api.com');
+const ratesLine = await text('.converter-rates-line');
+assert.ok(ratesLine.includes('$ 4.200') && ratesLine.includes('$ 3.000'), 'tasas públicas visibles: ' + ratesLine);
+// 600.000 + 125,50*4200 = 1.127.100
+hero = await text('.savings-hero');
+assert.ok(hero.includes('$ 1.127.100'), 'total general con tasas públicas: ' + hero);
+assert.ok((await text('.rates-status')).includes('open.er-api.com'), 'muestra la fuente pública: ' + (await text('.rates-status')));
+await page.screenshot({ path: `${SHOTS}/savings-rates-auto.png` });
+
+// 13. Sin conexión: se mantienen las últimas tasas guardadas
+await context.setOffline(true);
+await page.waitForTimeout(350);
+assert.ok((await text('.rates-status')).includes('Sin conexión'), 'estado sin conexión: ' + (await text('.rates-status')));
+await page.getByRole('button', { name: /Actualizar/ }).click();
+await waitText('.toast-text', 'Sin conexión: se mantienen las últimas tasas guardadas.');
+await closeToast();
+const offlineBackup = await stored();
+assert.deepEqual(offlineBackup.settings.exchangeRates, { usdCop: 4200, cadCop: 3000 });
+assert.equal(offlineBackup.settings.exchangeRatesSource, 'open.er-api.com');
+assert.ok((await text('.converter-rates-line')).includes('$ 4.200'), 'las tasas guardadas siguen visibles sin conexión');
+await context.setOffline(false);
+await page.waitForTimeout(300);
 
 assert.deepEqual(errors, [], 'Errores de consola: ' + JSON.stringify(errors));
 console.log('errors:', errors);

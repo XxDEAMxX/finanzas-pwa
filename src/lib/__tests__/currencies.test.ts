@@ -68,6 +68,7 @@ describe('conversión entre monedas', () => {
     expect(formatRateLine('COP', 'USD', RATES)).toBe('1 COP = US$ 0,00025')
     expect(formatRateValue(0.0002439024, 'USD')).toBe('US$ 0,000244')
     expect(formatRateValue(0.731707, 'USD')).toBe('US$ 0,7317')
+    expect(formatRateValue(3427.8175, 'COP')).toBe('$ 3.427,82')
     expect(unitRate('COP', 'USD', RATES)).toBeCloseTo(0.00025, 8)
   })
 })

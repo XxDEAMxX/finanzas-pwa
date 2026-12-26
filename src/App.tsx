@@ -29,6 +29,7 @@ import {
 } from './lib/delivery'
 import { normalizeCurrency } from './lib/currencies'
 import { createExcelFile } from './lib/excel'
+import { fetchExchangeRates } from './lib/rates'
 import { formatNumber, initials, pluralize } from './lib/format'
 import {
   getPersisted,
@@ -140,12 +141,15 @@ export default function App() {
   const [shareSupported, setShareSupported] = useState(false)
   const [sharing, setSharing] = useState(false)
   const [online, setOnline] = useState(() => isOnline())
+  const [ratesRefreshing, setRatesRefreshing] = useState(false)
 
   const txsRef = useRef<Transaction[]>([])
   const settingsRef = useRef<Settings>({ ...DEFAULT_SETTINGS })
   const toastTimer = useRef<number | null>(null)
   const formSeq = useRef(0)
   const excelUrlRef = useRef<string | null>(null)
+  const ratesFetchRef = useRef(false)
+  const ratesEditSeqRef = useRef(0)
 
   const dismissToast = useCallback(() => {
     if (toastTimer.current) {
@@ -526,7 +530,13 @@ export default function App() {
   const handleUpdateRates = useCallback(
     async (rates: ExchangeRates): Promise<boolean> => {
       const current = settingsRef.current
-      const res = await commit(txsRef.current, { ...current, exchangeRates: rates })
+      ratesEditSeqRef.current += 1
+      const res = await commit(txsRef.current, {
+        ...current,
+        exchangeRates: rates,
+        exchangeRatesUpdatedAt: new Date().toISOString(),
+        exchangeRatesSource: 'manual',
+      })
       if (res.idbOk || res.localOk) {
         showToast('Tasas de cambio guardadas')
         return true
@@ -535,6 +545,78 @@ export default function App() {
     },
     [commit, showToast],
   )
+
+  const refreshRates = useCallback(
+    async (options?: { manual?: boolean; silent?: boolean }): Promise<boolean> => {
+      if (ratesFetchRef.current) return false
+      if (!isOnline()) {
+        if (options?.manual) {
+          showToast('Sin conexión: se mantienen las últimas tasas guardadas.', {
+            tone: 'info',
+          })
+        }
+        return false
+      }
+      ratesFetchRef.current = true
+      setRatesRefreshing(true)
+      const seq = ratesEditSeqRef.current
+      try {
+        const fetched = await fetchExchangeRates()
+        // Si el usuario editó las tasas, restauró o borró datos mientras se
+        // consultaba la fuente pública, no sobrescribimos sus cambios.
+        if (ratesEditSeqRef.current !== seq) return false
+        const current = settingsRef.current
+        const changed =
+          current.exchangeRates.usdCop !== fetched.rates.usdCop ||
+          current.exchangeRates.cadCop !== fetched.rates.cadCop
+        const res = await commit(txsRef.current, {
+          ...current,
+          exchangeRates: fetched.rates,
+          exchangeRatesUpdatedAt: new Date().toISOString(),
+          exchangeRatesSource: fetched.source,
+        })
+        if (!(res.idbOk || res.localOk)) {
+          if (options?.manual) {
+            showToast('No se pudieron guardar las tasas actualizadas.', { tone: 'error' })
+          }
+          return false
+        }
+        if (options?.manual) {
+          showToast('Tasas de cambio actualizadas')
+        } else if (changed && !options?.silent) {
+          showToast('Tasas de cambio actualizadas', { tone: 'info' })
+        }
+        return true
+      } catch {
+        if (options?.manual) {
+          showToast('No se pudieron actualizar las tasas. Se mantienen las últimas guardadas.', {
+            tone: 'info',
+          })
+        }
+        return false
+      } finally {
+        ratesFetchRef.current = false
+        setRatesRefreshing(false)
+      }
+    },
+    [commit, showToast],
+  )
+
+  // Al cargar la app y al recuperar conexión, actualiza las tasas si están vencidas.
+  useEffect(() => {
+    if (!loaded || !online) return
+    const updatedAt = settingsRef.current.exchangeRatesUpdatedAt
+    const stale = !updatedAt || Date.now() - new Date(updatedAt).getTime() > 6 * 60 * 60 * 1000
+    if (stale) void refreshRates({ silent: true })
+  }, [loaded, online, refreshRates])
+
+  // Al entrar a Ahorros, refresca si pasaron más de 6 horas desde la última vez.
+  useEffect(() => {
+    if (!loaded || tab !== 'savings' || !online) return
+    const updatedAt = settingsRef.current.exchangeRatesUpdatedAt
+    const stale = !updatedAt || Date.now() - new Date(updatedAt).getTime() > 6 * 60 * 60 * 1000
+    if (stale) void refreshRates({ silent: true })
+  }, [tab, loaded, online, refreshRates])
 
   const revokeExcelUrl = useCallback(() => {
     if (excelUrlRef.current) {
@@ -645,6 +727,7 @@ export default function App() {
     if (!pendingImport) return
     const imported = pendingImport
     setPendingImport(null)
+    ratesEditSeqRef.current += 1
     const res = await commit(imported.transactions, imported.settings)
     if (!(res.idbOk || res.localOk)) return
     setMonth(currentMonthKey())
@@ -667,6 +750,7 @@ export default function App() {
 
   const confirmClearAll = useCallback(async () => {
     setClearConfirmOpen(false)
+    ratesEditSeqRef.current += 1
     const res = await commit([], { ...DEFAULT_SETTINGS })
     if (!(res.idbOk || res.localOk)) return
     setMonth(currentMonthKey())
@@ -758,6 +842,9 @@ export default function App() {
           {tab === 'savings' ? (
             <SavingsScreen
               settings={settings}
+              online={online}
+              ratesRefreshing={ratesRefreshing}
+              onRefreshRates={() => refreshRates({ manual: true })}
               onAddAccount={handleAddAccount}
               onRenameAccount={handleRenameAccount}
               onDeleteAccount={handleDeleteAccount}

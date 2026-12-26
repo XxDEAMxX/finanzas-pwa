@@ -8,6 +8,7 @@ import {
   Pencil,
   PiggyBank,
   Plus,
+  RefreshCw,
   Trash2,
   X,
 } from 'lucide-react'
@@ -21,15 +22,17 @@ import type {
 } from '../types'
 import {
   CURRENCY_CODES,
+  amountToInputValue,
   convertCurrency,
   currencyMeta,
   formatCurrency,
   formatRateLine,
+  formatRateValue,
   parseCurrencyAmount,
   rebaseAmountValue,
   roundMoney,
 } from '../lib/currencies'
-import { isValidDateKey, todayKey } from '../lib/dates'
+import { formatDateTime, isValidDateKey, todayKey } from '../lib/dates'
 import { normalizeText } from '../lib/format'
 import { hexToRgba } from '../lib/color'
 import { accountBalance, savingsTotals } from '../lib/savings'
@@ -39,6 +42,9 @@ import { Sheet } from '../components/Sheet'
 
 interface SavingsScreenProps {
   settings: Settings
+  online: boolean
+  ratesRefreshing: boolean
+  onRefreshRates: () => Promise<boolean>
   onAddAccount: (
     input: Omit<SavingsAccount, 'id' | 'createdAt'>,
   ) => Promise<boolean>
@@ -400,16 +406,16 @@ interface RatesSheetProps {
 function RatesSheet({ rates, onSubmit, onClose }: RatesSheetProps) {
   const titleId = useId()
   const baseId = useId()
-  const [usdRaw, setUsdRaw] = useState(String(Math.round(rates.usdCop)))
-  const [cadRaw, setCadRaw] = useState(String(Math.round(rates.cadCop)))
+  const [usdRaw, setUsdRaw] = useState(amountToInputValue(rates.usdCop, 'USD'))
+  const [cadRaw, setCadRaw] = useState(amountToInputValue(rates.cadCop, 'USD'))
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (saving) return
-    const usdCop = parseCurrencyAmount(usdRaw, 'COP')
-    const cadCop = parseCurrencyAmount(cadRaw, 'COP')
+    const usdCop = parseCurrencyAmount(usdRaw, 'USD')
+    const cadCop = parseCurrencyAmount(cadRaw, 'USD')
     if (!(usdCop > 0) || !(cadCop > 0)) {
       setError('Escribe una tasa mayor a 0 para cada moneda.')
       return
@@ -443,8 +449,10 @@ function RatesSheet({ rates, onSubmit, onClose }: RatesSheetProps) {
       <form className="tx-form" onSubmit={handleSubmit} noValidate>
         <div className="sheet-body tx-body">
           <p className="field-hint rates-help">
-            Escribe cuántos pesos colombianos equivalen a 1 dólar. Las tasas se guardan en este
-            dispositivo y se usan para el total general, las equivalencias y el convertidor.
+            Las tasas se actualizan automáticamente desde una fuente pública cuando hay
+            conexión. Si no hay conexión, se mantienen las últimas guardadas. También puedes
+            editarlas manualmente aquí; se usan para el total general, las equivalencias y el
+            convertidor.
           </p>
           <div className="form-block">
             <label className="field-label" htmlFor={`${baseId}-usd`}>
@@ -461,6 +469,7 @@ function RatesSheet({ rates, onSubmit, onClose }: RatesSheetProps) {
                   if (error) setError(null)
                 }}
                 ariaLabel="Pesos colombianos por un dólar americano"
+                decimals={2}
               />
               <span className="rate-suffix">COP</span>
             </div>
@@ -480,6 +489,7 @@ function RatesSheet({ rates, onSubmit, onClose }: RatesSheetProps) {
                   if (error) setError(null)
                 }}
                 ariaLabel="Pesos colombianos por un dólar canadiense"
+                decimals={2}
               />
               <span className="rate-suffix">COP</span>
             </div>
@@ -508,6 +518,9 @@ function RatesSheet({ rates, onSubmit, onClose }: RatesSheetProps) {
 
 export function SavingsScreen({
   settings,
+  online,
+  ratesRefreshing,
+  onRefreshRates,
   onAddAccount,
   onRenameAccount,
   onDeleteAccount,
@@ -797,14 +810,29 @@ export function SavingsScreen({
               </h2>
               <p className="card-sub">Calcula equivalencias entre COP, USD y CAD.</p>
             </div>
-            <button
-              type="button"
-              className="text-btn converter-edit-rates"
-              onClick={() => setRatesOpen(true)}
-            >
-              <Pencil size={13} aria-hidden="true" />
-              Editar tasas
-            </button>
+            <div className="converter-actions">
+              <button
+                type="button"
+                className="text-btn converter-refresh"
+                onClick={() => void onRefreshRates()}
+                disabled={ratesRefreshing}
+              >
+                <RefreshCw
+                  size={13}
+                  className={ratesRefreshing ? 'is-spinning' : undefined}
+                  aria-hidden="true"
+                />
+                {ratesRefreshing ? 'Actualizando…' : 'Actualizar'}
+              </button>
+              <button
+                type="button"
+                className="text-btn converter-edit-rates"
+                onClick={() => setRatesOpen(true)}
+              >
+                <Pencil size={13} aria-hidden="true" />
+                Editar tasas
+              </button>
+            </div>
           </div>
 
           <div className="converter-amount">
@@ -882,9 +910,22 @@ export function SavingsScreen({
           </div>
 
           <div className="converter-rates-line">
-            <span>1 USD = {formatCurrency(rates.usdCop, 'COP')}</span>
-            <span>1 CAD = {formatCurrency(rates.cadCop, 'COP')}</span>
+            <span>1 USD = {formatRateValue(rates.usdCop, 'COP')}</span>
+            <span>1 CAD = {formatRateValue(rates.cadCop, 'COP')}</span>
           </div>
+          <p className="rates-status" role="status">
+            {!online
+              ? 'Sin conexión: se usan las últimas tasas guardadas.'
+              : ratesRefreshing
+                ? 'Consultando tasas públicas…'
+                : settings.exchangeRatesUpdatedAt
+                  ? settings.exchangeRatesSource === 'manual'
+                    ? `Tasas editadas manualmente: ${formatDateTime(settings.exchangeRatesUpdatedAt)}`
+                    : `Tasas actualizadas: ${formatDateTime(settings.exchangeRatesUpdatedAt)} · ${
+                        settings.exchangeRatesSource ?? 'fuente pública'
+                      }`
+                  : 'Tasas guardadas; aún no se han actualizado.'}
+          </p>
         </section>
       </div>
 

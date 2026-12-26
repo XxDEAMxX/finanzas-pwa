@@ -35,6 +35,8 @@ describe('normalizeSettings', () => {
       theme: 'light',
       customCategories: [],
       exchangeRates: { usdCop: 4000, cadCop: 2900 },
+      exchangeRatesUpdatedAt: null,
+      exchangeRatesSource: null,
       savingsAccounts: [],
       savingsMovements: [],
     })
@@ -84,6 +86,24 @@ describe('monedas y ahorros', () => {
       usdCop: 4000,
       cadCop: 2900,
     })
+  })
+
+  it('conserva la fecha y la fuente de las tasas, y descarta valores inválidos', () => {
+    const auto = normalizeSettings({
+      exchangeRates: { usdCop: 3427.81749, cadCop: 2388.952728 },
+      exchangeRatesUpdatedAt: '2026-12-26T00:02:31.000Z',
+      exchangeRatesSource: '  open.er-api.com  ',
+    })
+    expect(auto.exchangeRates).toEqual({ usdCop: 3427.8175, cadCop: 2388.9527 })
+    expect(auto.exchangeRatesUpdatedAt).toBe('2026-12-26T00:02:31.000Z')
+    expect(auto.exchangeRatesSource).toBe('open.er-api.com')
+
+    const invalid = normalizeSettings({
+      exchangeRatesUpdatedAt: 'no-es-fecha',
+      exchangeRatesSource: '   ',
+    })
+    expect(invalid.exchangeRatesUpdatedAt).toBeNull()
+    expect(invalid.exchangeRatesSource).toBeNull()
   })
 
   it('normaliza cuentas de ahorro y sus movimientos', () => {
@@ -227,6 +247,8 @@ describe('copias de seguridad', () => {
       { id: 'custom_mascotas', label: 'Mascotas', type: 'expense' as const, icon: 'paw', color: '#7C3AED' },
     ],
     exchangeRates: { usdCop: 4100, cadCop: 3000 },
+    exchangeRatesUpdatedAt: '2026-12-26T12:00:00.000Z',
+    exchangeRatesSource: 'open.er-api.com',
     savingsAccounts: [
       { id: 'acc_usd', name: 'Ahorro USD', currency: 'USD' as const, initialBalance: 100, createdAt: '2026-12-01T12:00:00.000Z' },
     ],

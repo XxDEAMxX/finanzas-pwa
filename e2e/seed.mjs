@@ -66,6 +66,8 @@ export function buildSeedBackup() {
       theme: 'light',
       customCategories: [],
       exchangeRates: { usdCop: 4000, cadCop: 2900 },
+      exchangeRatesUpdatedAt: null,
+      exchangeRatesSource: null,
       savingsAccounts: [],
       savingsMovements: [],
     },

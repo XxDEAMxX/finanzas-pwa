@@ -78,8 +78,12 @@ export interface Settings {
   theme: ThemeName
   /** Categorías creadas por el usuario (las de por defecto no se incluyen aquí). */
   customCategories: CustomCategory[]
-  /** Tasas editables para convertir entre COP, USD y CAD. */
+  /** Tasas para convertir entre COP, USD y CAD (actualizadas o editadas). */
   exchangeRates: ExchangeRates
+  /** Fecha ISO de la última actualización de tasas (automática o manual). */
+  exchangeRatesUpdatedAt: string | null
+  /** Origen de las tasas: fuente pública o 'manual'. */
+  exchangeRatesSource: string | null
   /** Cuentas de ahorro por divisa. */
   savingsAccounts: SavingsAccount[]
   /** Abonos y retiros de las cuentas de ahorro. */

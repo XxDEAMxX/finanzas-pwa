@@ -71,6 +71,8 @@ const SETTINGS: Settings = {
     { id: 'custom_mascotas', label: 'Mascotas', type: 'expense', icon: 'paw', color: '#7C3AED' },
   ],
   exchangeRates: { usdCop: 4050, cadCop: 2950 },
+  exchangeRatesUpdatedAt: '2026-12-26T12:00:00.000Z',
+  exchangeRatesSource: 'open.er-api.com',
   savingsAccounts: [
     { id: 'acc_usd', name: 'Ahorro USD', currency: 'USD', initialBalance: 100, createdAt: '2026-12-01T12:00:00.000Z' },
   ],
@@ -168,6 +170,8 @@ describe('almacenamiento local', () => {
       theme: 'light',
       customCategories: [],
       exchangeRates: { usdCop: 4000, cadCop: 2900 },
+      exchangeRatesUpdatedAt: null,
+      exchangeRatesSource: null,
       savingsAccounts: [],
       savingsMovements: [],
     })
@@ -183,6 +187,8 @@ describe('almacenamiento local', () => {
       theme: 'light',
       customCategories: [],
       exchangeRates: { usdCop: 4000, cadCop: 2900 },
+      exchangeRatesUpdatedAt: null,
+      exchangeRatesSource: null,
       savingsAccounts: [],
       savingsMovements: [],
     })

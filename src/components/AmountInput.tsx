@@ -1,4 +1,4 @@
-import { useRef, useState, type RefObject } from 'react'
+import { useRef, type RefObject } from 'react'
 
 interface AmountInputProps {
   value: string
@@ -17,27 +17,11 @@ interface AmountInputProps {
   symbol?: string
 }
 
-function groupInteger(value: string): string {
-  const intPart = value.split(',')[0] || '0'
-  return new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 }).format(
-    Number(intPart.replace(/\D/g, '') || '0'),
-  )
-}
-
 function formatIntegerDisplay(raw: string): string {
   if (!raw) return ''
   return new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 }).format(
     Number(raw.replace(/\D/g, '') || '0'),
   )
-}
-
-/** Muestra 1234,5 como "1.234,5" (miles con punto y decimales con coma). */
-function formatDecimalDisplay(raw: string): string {
-  if (!raw) return ''
-  const hasComma = raw.includes(',')
-  const [intPart, decPart = ''] = raw.split(',')
-  const grouped = groupInteger(intPart || '0')
-  return hasComma ? `${grouped},${decPart.slice(0, 2)}` : grouped
 }
 
 /** Limpia lo escrito en modo decimal y devuelve "1234,56" (coma decimal). */
@@ -76,13 +60,10 @@ export function AmountInput({
   symbol = '$',
 }: AmountInputProps) {
   const innerRef = useRef<HTMLInputElement | null>(null)
-  const [focused, setFocused] = useState(false)
   const isDecimal = decimals === 2
-  const display = isDecimal
-    ? focused
-      ? value
-      : formatDecimalDisplay(value)
-    : formatIntegerDisplay(value)
+  // En COP se agrupan miles mientras se escribe; en USD/CAD se muestra el
+  // valor tal cual (coma decimal) para no mover el cursor al enfocar.
+  const display = isDecimal ? value : formatIntegerDisplay(value)
 
   const assignRef = (el: HTMLInputElement | null) => {
     innerRef.current = el
@@ -127,12 +108,6 @@ export function AmountInput({
         aria-label={ariaLabel}
         aria-invalid={invalid || undefined}
         data-autofocus={dataAutofocus ? 'true' : undefined}
-        onFocus={() => {
-          if (isDecimal) setFocused(true)
-        }}
-        onBlur={() => {
-          if (isDecimal) setFocused(false)
-        }}
         onChange={(event) => {
           const raw = event.target.value
           if (isDecimal) {

@@ -24,6 +24,7 @@ import {
   isCurrencyCode,
   normalizeCurrency,
   roundMoney,
+  roundRate,
 } from './currencies'
 import { isValidDateKey, todayKey } from './dates'
 
@@ -40,6 +41,8 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'light',
   customCategories: [],
   exchangeRates: { ...DEFAULT_EXCHANGE_RATES },
+  exchangeRatesUpdatedAt: null,
+  exchangeRatesSource: null,
   savingsAccounts: [],
   savingsMovements: [],
 }
@@ -101,12 +104,18 @@ function cleanIsoDate(value: unknown, fallback: string): string {
   return fallback
 }
 
+function cleanIsoDateOrNull(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.trim()) return null
+  const d = new Date(value)
+  return Number.isNaN(d.getTime()) ? null : d.toISOString()
+}
+
 export function normalizeExchangeRates(raw: unknown): ExchangeRates {
   if (!isRecord(raw)) return { ...DEFAULT_EXCHANGE_RATES }
   const clean = (value: unknown, fallback: number): number => {
     const n = typeof value === 'number' ? value : Number(value)
     if (!Number.isFinite(n) || n <= 0 || n > 1_000_000) return fallback
-    return Math.round((n + Number.EPSILON) * 100) / 100
+    return roundRate(n)
   }
   return {
     usdCop: clean(raw.usdCop, DEFAULT_EXCHANGE_RATES.usdCop),
@@ -198,6 +207,11 @@ export function normalizeSettings(raw: unknown): Settings {
   const theme: ThemeName = isThemeName(raw.theme) ? raw.theme : 'light'
   const customCategories = normalizeCustomCategories(raw.customCategories)
   const exchangeRates = normalizeExchangeRates(raw.exchangeRates)
+  const exchangeRatesUpdatedAt = cleanIsoDateOrNull(raw.exchangeRatesUpdatedAt)
+  const exchangeRatesSource =
+    typeof raw.exchangeRatesSource === 'string' && raw.exchangeRatesSource.trim()
+      ? raw.exchangeRatesSource.trim().slice(0, 80)
+      : null
   const savingsAccounts = normalizeSavingsAccounts(raw.savingsAccounts)
   const savingsMovements = normalizeSavingsMovements(raw.savingsMovements, savingsAccounts)
   return {
@@ -207,6 +221,8 @@ export function normalizeSettings(raw: unknown): Settings {
     theme,
     customCategories,
     exchangeRates,
+    exchangeRatesUpdatedAt,
+    exchangeRatesSource,
     savingsAccounts,
     savingsMovements,
   }

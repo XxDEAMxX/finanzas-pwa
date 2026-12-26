@@ -47,6 +47,12 @@ export function roundMoney(amount: number, currency: CurrencyCode): number {
   return Math.round((safe + Number.EPSILON) * 100) / 100
 }
 
+/** Redondea una tasa de cambio a 4 decimales para conservar precisión. */
+export function roundRate(value: number): number {
+  if (!Number.isFinite(value)) return 0
+  return Math.round((value + Number.EPSILON) * 10000) / 10000
+}
+
 const integerFormatter = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 })
 
 /** Formato nativo por moneda: $ 1.234.567 / US$ 1.234,56 / CA$ 1.234,56 */
@@ -200,7 +206,7 @@ export function formatRateValue(rate: number, currency: CurrencyCode): string {
   if (!Number.isFinite(rate)) return formatCurrency(0, code)
   const abs = Math.abs(rate)
   const sign = rate < 0 ? '-' : ''
-  if (abs >= 1000) return formatCurrency(rate, code)
+  if (abs >= 1000 && code !== 'COP') return formatCurrency(rate, code)
   const decimals = abs >= 1 ? 2 : abs >= 0.01 ? 4 : 6
   const formatted = abs.toLocaleString('es-CO', {
     minimumFractionDigits: 0,

@@ -5794,6 +5794,13 @@ input[type='date'].input::-webkit-calendar-picker-indicator {
 
 .converter-card .card-head {
   margin-bottom: 0;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.converter-card .card-head > div:first-child {
+  flex: 1 1 180px;
+  min-width: 0;
 }
 
 .converter-edit-rates {
@@ -5978,4 +5985,44 @@ input[type='date'].input::-webkit-calendar-picker-indicator {
     margin: 0;
     transform: rotate(90deg);
   }
+}
+
+.converter-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.converter-actions .text-btn {
+  font-size: 0.73rem;
+}
+
+.converter-actions .text-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.converter-actions .text-btn:disabled svg {
+  transform: none;
+}
+
+.is-spinning {
+  animation: ratesSpin 0.9s linear infinite;
+}
+
+@keyframes ratesSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.rates-status {
+  margin: -4px 0 0;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.4;
 }

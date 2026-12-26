@@ -107,6 +107,8 @@ export function SettingsScreen({
     theme: settings.theme,
     customCategories: settings.customCategories,
     exchangeRates: settings.exchangeRates,
+    exchangeRatesUpdatedAt: settings.exchangeRatesUpdatedAt,
+    exchangeRatesSource: settings.exchangeRatesSource,
     savingsAccounts: settings.savingsAccounts,
     savingsMovements: settings.savingsMovements,
   }
@@ -656,7 +658,7 @@ export function SettingsScreen({
         </section>
 
         <footer className="settings-footer">
-          <span>Ruta 1.5.0</span>
+          <span>Ruta 1.6.0</span>
           <span aria-hidden="true">·</span>
           <span>Hecho para tu día a día</span>
         </footer>
