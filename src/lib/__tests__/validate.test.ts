@@ -14,6 +14,7 @@ const baseTx: Transaction = {
   id: 'tx-1',
   type: 'income',
   amount: 185000,
+  currency: 'COP',
   date: '2026-12-23',
   category: 'uber_viajes',
   description: 'Turno de la mañana',
@@ -33,6 +34,9 @@ describe('normalizeSettings', () => {
       uberGoal: null,
       theme: 'light',
       customCategories: [],
+      exchangeRates: { usdCop: 4000, cadCop: 2900 },
+      savingsAccounts: [],
+      savingsMovements: [],
     })
   })
 
@@ -67,6 +71,54 @@ describe('normalizeSettings', () => {
       { id: 'custom_mascotas', label: 'Mascotas', type: 'expense', icon: 'paw', color: '#7c3aed' },
       { id: 'custom_freelance', label: 'Freelance', type: 'income', icon: 'tag', color: '#64748B' },
     ])
+  })
+})
+
+describe('monedas y ahorros', () => {
+  it('normaliza tasas de cambio y descarta valores inválidos', () => {
+    expect(normalizeSettings({ exchangeRates: { usdCop: '4150.5', cadCop: 0 } }).exchangeRates).toEqual({
+      usdCop: 4150.5,
+      cadCop: 2900,
+    })
+    expect(normalizeSettings({ exchangeRates: { usdCop: -1, cadCop: 'x' } }).exchangeRates).toEqual({
+      usdCop: 4000,
+      cadCop: 2900,
+    })
+  })
+
+  it('normaliza cuentas de ahorro y sus movimientos', () => {
+    const settings = normalizeSettings({
+      savingsAccounts: [
+        { id: 'acc_usd', name: '  Ahorro USD  ', currency: 'USD', initialBalance: 100.456, createdAt: '2026-12-01T12:00:00.000Z' },
+        { id: 'acc_cad', name: 'Ahorro CAD', currency: 'CAD', initialBalance: '250.5' },
+        { id: 'acc_bad', name: 'Mal', currency: 'EUR', initialBalance: 10 },
+        { id: 'acc_usd', name: 'Duplicada', currency: 'USD', initialBalance: 1 },
+        { name: 'Sin moneda', initialBalance: 1 },
+      ],
+      savingsMovements: [
+        { id: 'mov_1', accountId: 'acc_usd', type: 'deposit', amount: 50.255, date: '2026-12-02', note: '  Abono  ' },
+        { id: 'mov_2', accountId: 'acc_cad', type: 'withdrawal', amount: 25, date: '2026-12-03' },
+        { id: 'mov_3', accountId: 'acc_usd', type: 'deposit', amount: 10, date: '2026-02-31' },
+        { id: 'mov_4', accountId: 'acc_inexistente', type: 'deposit', amount: 10, date: '2026-12-02' },
+        { id: 'mov_5', accountId: 'acc_usd', type: 'otro', amount: 10, date: '2026-12-02' },
+      ],
+    })
+    expect(settings.savingsAccounts).toHaveLength(2)
+    expect(settings.savingsAccounts[0]).toMatchObject({ id: 'acc_usd', name: 'Ahorro USD', currency: 'USD', initialBalance: 100.46 })
+    expect(settings.savingsAccounts[1]).toMatchObject({ id: 'acc_cad', name: 'Ahorro CAD', currency: 'CAD', initialBalance: 250.5 })
+    expect(settings.savingsMovements).toHaveLength(2)
+    expect(settings.savingsMovements[0]).toMatchObject({ id: 'mov_1', accountId: 'acc_usd', type: 'deposit', amount: 50.26, note: 'Abono' })
+    expect(settings.savingsMovements[1]).toMatchObject({ id: 'mov_2', accountId: 'acc_cad', type: 'withdrawal', amount: 25 })
+  })
+
+  it('normaliza la moneda de los movimientos y admite centavos en USD/CAD', () => {
+    const usd = normalizeTransaction({ ...baseTx, currency: 'USD', amount: 12.345 })
+    expect(usd).toMatchObject({ currency: 'USD', amount: 12.35 })
+    const cad = normalizeTransaction({ ...baseTx, currency: 'CAD', amount: '99.99' })
+    expect(cad).toMatchObject({ currency: 'CAD', amount: 99.99 })
+    const unknown = normalizeTransaction({ ...baseTx, currency: 'EUR' })
+    expect(unknown).toMatchObject({ currency: 'COP' })
+    expect(normalizeTransaction({ ...baseTx, currency: 'USD', amount: 0.001 })).toBeNull()
   })
 })
 
@@ -173,6 +225,13 @@ describe('copias de seguridad', () => {
     theme: 'pink' as const,
     customCategories: [
       { id: 'custom_mascotas', label: 'Mascotas', type: 'expense' as const, icon: 'paw', color: '#7C3AED' },
+    ],
+    exchangeRates: { usdCop: 4100, cadCop: 3000 },
+    savingsAccounts: [
+      { id: 'acc_usd', name: 'Ahorro USD', currency: 'USD' as const, initialBalance: 100, createdAt: '2026-12-01T12:00:00.000Z' },
+    ],
+    savingsMovements: [
+      { id: 'mov_1', accountId: 'acc_usd', type: 'deposit' as const, amount: 50.25, date: '2026-12-02', note: 'Abono', createdAt: '2026-12-02T12:00:00.000Z' },
     ],
   }
 

@@ -7,7 +7,7 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import type { CustomCategory, Transaction } from '../types'
+import type { CurrencyCode, CustomCategory, Transaction } from '../types'
 import {
   getMonthTransactions,
   sortTransactionsDesc,
@@ -23,7 +23,8 @@ import {
   monthLabel,
   monthLabelCapitalized,
 } from '../lib/dates'
-import { formatMoney, normalizeText, pluralize } from '../lib/format'
+import { formatCurrency, txCurrency } from '../lib/currencies'
+import { normalizeText, pluralize } from '../lib/format'
 import { MonthToolbar } from '../components/MonthNav'
 import { TxRow } from '../components/TxRow'
 
@@ -33,6 +34,8 @@ interface MovementsProps {
   transactions: Transaction[]
   customCategories: CustomCategory[]
   month: string
+  currency: CurrencyCode
+  onCurrencyChange: (currency: CurrencyCode) => void
   onMonthChange: (month: string) => void
   onOpenMonthPicker: () => void
   onEdit: (tx: Transaction) => void
@@ -48,6 +51,8 @@ export function Movements({
   transactions,
   customCategories,
   month,
+  currency,
+  onCurrencyChange,
   onMonthChange,
   onOpenMonthPicker,
   onEdit,
@@ -62,8 +67,12 @@ export function Movements({
   }, [month])
 
   const monthTx = useMemo(
-    () => getMonthTransactions(transactions, month),
-    [transactions, month],
+    () =>
+      getMonthTransactions(
+        transactions.filter((tx) => txCurrency(tx) === currency),
+        month,
+      ),
+    [transactions, month, currency],
   )
 
   const filtered = useMemo(() => {
@@ -127,17 +136,23 @@ export function Movements({
         </div>
       </header>
 
-      <MonthToolbar month={month} onChange={onMonthChange} onOpenPicker={onOpenMonthPicker} />
+      <MonthToolbar
+        month={month}
+        onChange={onMonthChange}
+        onOpenPicker={onOpenMonthPicker}
+        currency={currency}
+        onCurrencyChange={onCurrencyChange}
+      />
 
       {monthTx.length === 0 ? (
         <section className="card empty-state" aria-labelledby="mov-empty-title">
           <span className="empty-state-icon" aria-hidden="true">
             <ReceiptText size={28} />
           </span>
-          <h2 id="mov-empty-title">Sin movimientos en {monthLabel(month)}</h2>
+          <h2 id="mov-empty-title">Sin movimientos en {currency} en {monthLabel(month)}</h2>
           <p>
-            Cuando registres tus ingresos, gastos o viajes de Uber, aparecerán aquí
-            agrupados por día.
+            Cuando registres tus ingresos, gastos o viajes de Uber en {currency},
+            aparecerán aquí agrupados por día.
           </p>
           <div className="empty-state-actions">
             <button type="button" className="btn btn-primary" onClick={onOpenQuickAdd}>
@@ -210,7 +225,7 @@ export function Movements({
                 <small>
                   {incomeCount} {pluralize(incomeCount, 'ingreso', 'ingresos')}
                 </small>
-                <strong>+{formatMoney(incomeTotal)}</strong>
+                <strong>+{formatCurrency(incomeTotal, currency)}</strong>
               </div>
             </div>
             <div className="mov-sum-item is-expense">
@@ -221,7 +236,7 @@ export function Movements({
                 <small>
                   {expenseCount} {pluralize(expenseCount, 'gasto', 'gastos')}
                 </small>
-                <strong>-{formatMoney(expenseTotal)}</strong>
+                <strong>-{formatCurrency(expenseTotal, currency)}</strong>
               </div>
             </div>
           </div>
@@ -262,10 +277,10 @@ export function Movements({
                           }`.trim()}
                         >
                           {dayNet > 0
-                            ? `+${formatMoney(dayNet)}`
+                            ? `+${formatCurrency(dayNet, currency)}`
                             : dayNet < 0
-                              ? `-${formatMoney(-dayNet)}`
-                              : formatMoney(0)}
+                              ? `-${formatCurrency(-dayNet, currency)}`
+                              : formatCurrency(0, currency)}
                         </span>
                       </div>
                     </div>

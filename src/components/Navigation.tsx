@@ -2,6 +2,7 @@ import {
   ArrowLeftRight,
   ChartColumn,
   House,
+  PiggyBank,
   Plus,
   Settings as SettingsIcon,
   ShieldCheck,
@@ -14,6 +15,7 @@ import { Brand } from './Brand'
 const NAV_ITEMS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: 'home', label: 'Inicio', icon: House },
   { id: 'movements', label: 'Movimientos', icon: ArrowLeftRight },
+  { id: 'savings', label: 'Ahorros', icon: PiggyBank },
   { id: 'insights', label: 'Análisis', icon: ChartColumn },
   { id: 'settings', label: 'Ajustes', icon: SettingsIcon },
 ]
@@ -79,7 +81,7 @@ export function Sidebar({ tab, count, onNavigate, onNew }: SidebarProps) {
           </span>
         </div>
       </div>
-      <p className="sidebar-version">Ruta 1.4.0 · Finanzas personales</p>
+      <p className="sidebar-version">Ruta 1.5.0 · Finanzas personales</p>
     </aside>
   )
 }

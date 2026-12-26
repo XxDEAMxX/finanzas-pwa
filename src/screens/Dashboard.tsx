@@ -1,8 +1,9 @@
 import { ArrowRight, ReceiptText, Sparkles, TrendingDown, Wallet } from 'lucide-react'
-import type { QuickAddKind, Settings, Tab, Transaction } from '../types'
+import type { CurrencyCode, QuickAddKind, Settings, Tab, Transaction } from '../types'
 import { getMonthTransactions, sortTransactionsDesc, summarize } from '../lib/calc'
 import { monthLabel, monthLabelCapitalized } from '../lib/dates'
-import { formatMoney, formatPercent, pluralize } from '../lib/format'
+import { formatCurrency, txCurrency } from '../lib/currencies'
+import { formatPercent, pluralize } from '../lib/format'
 import { MonthToolbar } from '../components/MonthNav'
 import { TxRow } from '../components/TxRow'
 
@@ -10,6 +11,8 @@ interface DashboardProps {
   transactions: Transaction[]
   settings: Settings
   month: string
+  currency: CurrencyCode
+  onCurrencyChange: (currency: CurrencyCode) => void
   onMonthChange: (month: string) => void
   onOpenMonthPicker: () => void
   onQuickAdd: (kind: QuickAddKind) => void
@@ -28,6 +31,8 @@ export function Dashboard({
   transactions,
   settings,
   month,
+  currency,
+  onCurrencyChange,
   onMonthChange,
   onOpenMonthPicker,
   onQuickAdd,
@@ -39,7 +44,8 @@ export function Dashboard({
   const title = firstName ? `${greeting}, ${firstName}` : greeting
   const allEmpty = transactions.length === 0
 
-  const monthTx = getMonthTransactions(transactions, month)
+  const currencyTxs = transactions.filter((tx) => txCurrency(tx) === currency)
+  const monthTx = getMonthTransactions(currencyTxs, month)
   const summary = summarize(monthTx, month)
   const recent = sortTransactionsDesc(monthTx).slice(0, 6)
   const balanceClass =
@@ -146,6 +152,8 @@ export function Dashboard({
                 onChange={onMonthChange}
                 onOpenPicker={onOpenMonthPicker}
                 aside={`${summary.count} ${pluralize(summary.count, 'movimiento', 'movimientos')}`}
+                currency={currency}
+                onCurrencyChange={onCurrencyChange}
               />
             </div>
 
@@ -155,11 +163,13 @@ export function Dashboard({
                   <Wallet size={14} aria-hidden="true" />
                   Balance del mes
                 </span>
-                <span className="hero-month">{monthLabelCapitalized(month)}</span>
+                <span className="hero-month">
+                  {monthLabelCapitalized(month)} · {currency}
+                </span>
               </div>
               <div className="hero-main">
                 <div className={`hero-amount ${balanceClass}`.trim()}>
-                  {formatMoney(summary.balance)}
+                  {formatCurrency(summary.balance, currency)}
                 </div>
               </div>
               <div className="hero-stats">
@@ -168,14 +178,14 @@ export function Dashboard({
                     <i className="stat-dot income" aria-hidden="true" />
                     Ingresos
                   </span>
-                  <strong>+{formatMoney(summary.income)}</strong>
+                  <strong>+{formatCurrency(summary.income, currency)}</strong>
                 </div>
                 <div className="hero-stat">
                   <span>
                     <i className="stat-dot expense" aria-hidden="true" />
                     Gastos
                   </span>
-                  <strong>-{formatMoney(summary.expenses)}</strong>
+                  <strong>-{formatCurrency(summary.expenses, currency)}</strong>
                 </div>
                 <div className="hero-stat">
                   <span>
@@ -211,7 +221,9 @@ export function Dashboard({
                   <span className="empty-inline-icon" aria-hidden="true">
                     <ReceiptText size={22} />
                   </span>
-                  <p>No hay movimientos en {monthLabel(month)}.</p>
+                  <p>
+                    No hay movimientos en {currency} en {monthLabel(month)}.
+                  </p>
                   <button
                     type="button"
                     className="btn btn-soft btn-sm"

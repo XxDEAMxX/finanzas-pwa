@@ -3,36 +3,45 @@ import ExcelJS from 'exceljs'
 import type { Settings, Transaction } from '../../types'
 import { EXCEL_SHEETS, buildWorkbook, excelFilename, XLSX_MIME } from '../excel'
 
-const SETTINGS: Settings = { userName: 'Juan Pérez', monthlyBudget: 1200000, uberGoal: 1000000, theme: 'light', customCategories: [] }
+const SETTINGS: Settings = {
+  userName: 'Juan Pérez',
+  monthlyBudget: 1200000,
+  uberGoal: 1000000,
+  theme: 'light',
+  customCategories: [],
+  exchangeRates: { usdCop: 4000, cadCop: 2900 },
+  savingsAccounts: [],
+  savingsMovements: [],
+}
 
 const TXS: Transaction[] = [
   {
-    id: 'u1', type: 'income', amount: 185000, date: '2026-12-23', category: 'uber_viajes', description: 'Turno de la mañana',
+    id: 'u1', type: 'income', amount: 185000, currency: 'COP', date: '2026-12-23', category: 'uber_viajes', description: 'Turno de la mañana',
     paymentMethod: 'transferencia', source: 'uber',
     createdAt: '2026-12-23T15:00:00.000Z', updatedAt: '2026-12-23T15:00:00.000Z',
   },
   {
-    id: 'o1', type: 'income', amount: 620000, date: '2026-12-15', category: 'salario', description: 'Quincena',
+    id: 'o1', type: 'income', amount: 620000, currency: 'COP', date: '2026-12-15', category: 'salario', description: 'Quincena',
     paymentMethod: 'transferencia', source: 'other',
     createdAt: '2026-12-15T15:00:00.000Z', updatedAt: '2026-12-15T15:00:00.000Z',
   },
   {
-    id: 'g1', type: 'expense', amount: 45000, date: '2026-12-23', category: 'gasolina', description: 'Tanqueada',
+    id: 'g1', type: 'expense', amount: 45000, currency: 'COP', date: '2026-12-23', category: 'gasolina', description: 'Tanqueada',
     paymentMethod: 'efectivo', scope: 'work',
     createdAt: '2026-12-23T15:10:00.000Z', updatedAt: '2026-12-23T15:10:00.000Z',
   },
   {
-    id: 'g2', type: 'expense', amount: 750000, date: '2026-12-20', category: 'arriendo', description: 'Arriendo diciembre',
+    id: 'g2', type: 'expense', amount: 750000, currency: 'COP', date: '2026-12-20', category: 'arriendo', description: 'Arriendo diciembre',
     paymentMethod: 'transferencia', scope: 'personal',
     createdAt: '2026-12-20T15:00:00.000Z', updatedAt: '2026-12-20T15:00:00.000Z',
   },
   {
-    id: 'u2', type: 'income', amount: 410000, date: '2026-11-28', category: 'uber_viajes', description: 'Turno de noviembre',
+    id: 'u2', type: 'income', amount: 410000, currency: 'COP', date: '2026-11-28', category: 'uber_viajes', description: 'Turno de noviembre',
     paymentMethod: 'transferencia', source: 'uber',
     createdAt: '2026-11-28T15:00:00.000Z', updatedAt: '2026-11-28T15:00:00.000Z',
   },
   {
-    id: 'g3', type: 'expense', amount: 38000, date: '2026-11-10', category: 'gasolina', description: 'Tanqueada',
+    id: 'g3', type: 'expense', amount: 38000, currency: 'COP', date: '2026-11-10', category: 'gasolina', description: 'Tanqueada',
     paymentMethod: 'efectivo', scope: 'work',
     createdAt: '2026-11-10T15:00:00.000Z', updatedAt: '2026-11-10T15:00:00.000Z',
   },
@@ -67,10 +76,10 @@ function findRow(ws: ExcelJS.Worksheet, col: number, value: string): number {
 }
 
 describe('reporte Excel', () => {
-  it('genera un .xlsx con las 5 hojas esperadas y metadatos', async () => {
+  it('genera un .xlsx con las 6 hojas esperadas y metadatos', async () => {
     const wb = await roundTrip(TXS)
     expect(wb.worksheets.map((w) => w.name)).toEqual([...EXCEL_SHEETS])
-    expect(EXCEL_SHEETS).toEqual(['Resumen', 'Movimientos', 'Uber', 'Mensual', 'Categorías'])
+    expect(EXCEL_SHEETS).toEqual(['Resumen', 'Movimientos', 'Uber', 'Mensual', 'Categorías', 'Monedas y ahorros'])
     expect(wb.title).toBe('Reporte financiero Ruta')
     expect(wb.creator).toContain('Ruta')
     expect(XLSX_MIME).toContain('spreadsheetml')
@@ -118,26 +127,29 @@ describe('reporte Excel', () => {
   it('Movimientos lista todo en orden cronológico sin columnas de viajes/horas', async () => {
     const wb = await roundTrip(TXS)
     const ws = wb.getWorksheet('Movimientos')!
-    expect(valuesOf(ws, 4).slice(0, 9)).toEqual([
-      'Fecha', 'Mes', 'Tipo', 'Categoría', 'Descripción', 'Método de pago', 'Origen / Ámbito', 'Monto (COP)', 'Registrado',
+    expect(valuesOf(ws, 4).slice(0, 10)).toEqual([
+      'Fecha', 'Mes', 'Tipo', 'Categoría', 'Descripción', 'Método de pago', 'Origen / Ámbito', 'Moneda', 'Monto', 'Registrado',
     ])
-    expect(valuesOf(ws, 5).slice(0, 8)).toEqual([
-      '2026-11-10', 'nov 2026', 'Gasto', 'Gasolina', 'Tanqueada', 'Efectivo', 'Trabajo · Uber', 38000,
+    expect(valuesOf(ws, 5).slice(0, 9)).toEqual([
+      '2026-11-10', 'nov 2026', 'Gasto', 'Gasolina', 'Tanqueada', 'Efectivo', 'Trabajo · Uber', 'COP', 38000,
     ])
-    expect(valuesOf(ws, 6).slice(0, 8)).toEqual([
-      '2026-11-28', 'nov 2026', 'Ingreso', 'Uber', 'Turno de noviembre', 'Transferencia', 'Uber', 410000,
+    expect(valuesOf(ws, 6).slice(0, 9)).toEqual([
+      '2026-11-28', 'nov 2026', 'Ingreso', 'Uber', 'Turno de noviembre', 'Transferencia', 'Uber', 'COP', 410000,
     ])
-    expect(valuesOf(ws, 9).slice(0, 8)).toEqual([
-      '2026-12-23', 'dic 2026', 'Ingreso', 'Uber', 'Turno de la mañana', 'Transferencia', 'Uber', 185000,
+    expect(valuesOf(ws, 9).slice(0, 9)).toEqual([
+      '2026-12-23', 'dic 2026', 'Ingreso', 'Uber', 'Turno de la mañana', 'Transferencia', 'Uber', 'COP', 185000,
     ])
     expect(valuesOf(ws, 10).slice(0, 4)).toEqual(['2026-12-23', 'dic 2026', 'Gasto', 'Gasolina'])
-    // Solo 9 columnas: sin Viajes ni Horas por fila
-    expect(valuesOf(ws, 9)).toHaveLength(9)
+    // 10 columnas: sin Viajes ni Horas por fila
+    expect(valuesOf(ws, 9)).toHaveLength(10)
     expect(valuesOf(ws, 9)).not.toContain(14)
     expect(valuesOf(ws, 9)).not.toContain(7.5)
-    expect(valuesOf(ws, 11)[7]).toBe('=SUM(H5:H10)')
-    expect((ws.getCell('H11').value as { result: number }).result).toBe(2048000)
-    expect(ws.autoFilter).toBe('A4:I10')
+    // Total separado por moneda (solo COP en estos datos)
+    expect(valuesOf(ws, 11)[0]).toBe('TOTAL COP (6 movimientos)')
+    expect(valuesOf(ws, 11)[7]).toBe('COP')
+    expect(valuesOf(ws, 11)[8]).toBe('=SUMIF(H5:H10,"COP",I5:I10)')
+    expect((ws.getCell('I11').value as { result: number }).result).toBe(2048000)
+    expect(ws.autoFilter).toBe('A4:J10')
     expect(ws.views[0].state).toBe('frozen')
     expect(ws.views[0].showGridLines).toBe(false)
   })
@@ -208,6 +220,76 @@ describe('reporte Excel', () => {
     for (let r = 5; r <= ws.rowCount; r++) flat.push(ws.getCell(r, 4).value)
     expect(flat).toEqual(expect.arrayContaining(['Arriendo / Hogar', 'Salario', 'Uber', 'Gasolina']))
     expect(ws.autoFilter).toBe(`A4:G${ws.rowCount}`)
+  })
+
+  it('Monedas y ahorros: totales por moneda, tasas, cuentas y total general', async () => {
+    const settings: Settings = {
+      ...SETTINGS,
+      exchangeRates: { usdCop: 4000, cadCop: 3000 },
+      savingsAccounts: [
+        { id: 'acc_usd', name: 'Ahorro USD', currency: 'USD', initialBalance: 100, createdAt: '2026-12-01T12:00:00.000Z' },
+        { id: 'acc_cad', name: 'Ahorro CAD', currency: 'CAD', initialBalance: 50, createdAt: '2026-12-01T12:00:00.000Z' },
+        { id: 'acc_cop', name: 'Ahorro COP', currency: 'COP', initialBalance: 500000, createdAt: '2026-12-01T12:00:00.000Z' },
+      ],
+      savingsMovements: [
+        { id: 'mov_1', accountId: 'acc_usd', type: 'deposit', amount: 25.5, date: '2026-12-02', note: '', createdAt: '2026-12-02T12:00:00.000Z' },
+        { id: 'mov_2', accountId: 'acc_cad', type: 'withdrawal', amount: 10, date: '2026-12-03', note: '', createdAt: '2026-12-03T12:00:00.000Z' },
+      ],
+    }
+    const mixed: Transaction[] = [
+      ...TXS,
+      {
+        id: 'usd1', type: 'income', amount: 100, currency: 'USD', date: '2026-12-24', category: 'salario', description: 'Pago USD',
+        paymentMethod: 'transferencia', source: 'other',
+        createdAt: '2026-12-24T15:00:00.000Z', updatedAt: '2026-12-24T15:00:00.000Z',
+      },
+      {
+        id: 'cad1', type: 'expense', amount: 40.5, currency: 'CAD', date: '2026-12-24', category: 'ocio', description: 'Cena CAD',
+        paymentMethod: 'tarjeta', scope: 'personal',
+        createdAt: '2026-12-24T16:00:00.000Z', updatedAt: '2026-12-24T16:00:00.000Z',
+      },
+    ]
+    const wb = await roundTrip(mixed, settings)
+    const ws = wb.getWorksheet('Monedas y ahorros')!
+    expect(ws.getCell('A1').value).toBe('Monedas y ahorros')
+    const flat: unknown[] = []
+    for (let r = 1; r <= ws.rowCount; r++) {
+      for (let c = 1; c <= 7; c++) {
+        const v = ws.getCell(r, c).value
+        if (v !== null && v !== undefined) flat.push(v)
+      }
+    }
+    expect(flat).toContain('Ahorro USD')
+    expect(flat).toContain('Ahorro CAD')
+    expect(flat).toContain('Ahorro COP')
+    // 100 + 25.5 = 125.5 USD; 50 - 10 = 40 CAD; 500000 COP
+    const usdRow = findRow(ws, 1, 'Ahorro USD')
+    expect(ws.getCell(usdRow, 6).value).toBe(125.5)
+    expect(ws.getCell(usdRow, 7).value).toBe(502000)
+    const cadRow = findRow(ws, 1, 'Ahorro CAD')
+    expect(ws.getCell(cadRow, 6).value).toBe(40)
+    expect(ws.getCell(cadRow, 7).value).toBe(120000)
+    // Total general: 500000 + 125.5*4000 + 40*3000 = 1.122.000
+    const totalRow = findRow(ws, 1, 'TOTAL GENERAL (en COP)')
+    expect(totalRow).toBeGreaterThan(0)
+    expect(ws.getCell(totalRow, 4).value).toBe(1122000)
+    // Movimientos: el total en COP incluye la conversión de USD y CAD
+    const mov = wb.getWorksheet('Movimientos')!
+    const movFlat: unknown[] = []
+    for (let r = 1; r <= mov.rowCount; r++) {
+      for (let c = 1; c <= 10; c++) {
+        const v = mov.getCell(r, c).value
+        if (v !== null && v !== undefined) movFlat.push(v)
+      }
+    }
+    expect(movFlat).toContain('USD')
+    expect(movFlat).toContain('CAD')
+    expect(movFlat).toContain(100)
+    expect(movFlat).toContain(40.5)
+    // Resumen convierte a COP: 2.048.000 + 100*4000 - 40.5*3000 = 2.326.500
+    const resumen = wb.getWorksheet('Resumen')!
+    expect(resumen.getCell('B7').value).toBe(1215000 + 400000)
+    expect(resumen.getCell('B8').value).toBe(833000 + 121500)
   })
 
   it('exporta un libro válido aunque no haya movimientos', async () => {

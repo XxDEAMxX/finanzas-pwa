@@ -12,7 +12,7 @@ import {
   Target,
   Wallet,
 } from 'lucide-react'
-import type { Settings, Transaction } from '../types'
+import type { CurrencyCode, Settings, Transaction } from '../types'
 import {
   categoryTotals,
   donutItems,
@@ -28,13 +28,12 @@ import {
   monthShortYear,
 } from '../lib/dates'
 import {
-  formatCompact,
-  formatMoney,
-  formatNumber,
-  formatPercent,
-  percentChange,
-  pluralize,
-} from '../lib/format'
+  convertCurrency,
+  formatCompactCurrency,
+  formatCurrency,
+  txCurrency,
+} from '../lib/currencies'
+import { formatNumber, formatPercent, percentChange, pluralize } from '../lib/format'
 import { DonutChart } from '../components/DonutChart'
 import { MonthToolbar } from '../components/MonthNav'
 import { TrendChart, TrendLegend } from '../components/TrendChart'
@@ -43,6 +42,8 @@ interface InsightsProps {
   transactions: Transaction[]
   settings: Settings
   month: string
+  currency: CurrencyCode
+  onCurrencyChange: (currency: CurrencyCode) => void
   onMonthChange: (month: string) => void
   onOpenMonthPicker: () => void
   onOpenQuickAdd: () => void
@@ -119,20 +120,24 @@ export function Insights({
   transactions,
   settings,
   month,
+  currency,
+  onCurrencyChange,
   onMonthChange,
   onOpenMonthPicker,
   onOpenQuickAdd,
   onOpenSettings,
 }: InsightsProps) {
-  const monthTx = getMonthTransactions(transactions, month)
+  const currencyTxs = transactions.filter((tx) => txCurrency(tx) === currency)
+  const monthTx = getMonthTransactions(currencyTxs, month)
   const summary = summarize(monthTx, month)
   const previousMonth = addMonths(month, -1)
-  const previous = summarizeMonth(transactions, previousMonth)
+  const previous = summarizeMonth(currencyTxs, previousMonth)
   const previousLabel = monthShortYear(previousMonth)
   const customCategories = settings.customCategories ?? []
   const expenseTotals = categoryTotals(monthTx, 'expense', customCategories)
   const expenseDonut = donutItems(expenseTotals, 6)
-  const series = trendSeries(transactions, month, 6)
+  const series = trendSeries(currencyTxs, month, 6)
+  const rates = settings.exchangeRates
   const hasTrendData = series.some((m) => m.income > 0 || m.expenses > 0)
   const hasUberData =
     summary.uberIncome > 0 || summary.uberTrips > 0 || summary.workExpenses > 0
@@ -141,10 +146,17 @@ export function Insights({
   const uberIncomePct = summary.income > 0 ? (summary.uberIncome / summary.income) * 100 : 0
   const otherIncomePct = summary.income > 0 ? (summary.otherIncome / summary.income) * 100 : 0
   const monthHasData = monthTx.length > 0
-  const budget = settings.monthlyBudget
+  // Presupuesto y meta se guardan en COP y se convierten a la moneda de vista.
+  const budget =
+    settings.monthlyBudget && settings.monthlyBudget > 0
+      ? convertCurrency(settings.monthlyBudget, 'COP', currency, rates)
+      : null
   const budgetPct = budget && budget > 0 ? (summary.expenses / budget) * 100 : 0
   const budgetRemaining = budget ? budget - summary.expenses : 0
-  const uberGoal = settings.uberGoal
+  const uberGoal =
+    settings.uberGoal && settings.uberGoal > 0
+      ? convertCurrency(settings.uberGoal, 'COP', currency, rates)
+      : null
   const goalPct = uberGoal && uberGoal > 0 ? (summary.uberIncome / uberGoal) * 100 : 0
 
   const trendCard = hasTrendData ? (
@@ -160,7 +172,7 @@ export function Insights({
         </div>
         <TrendLegend />
       </div>
-      <TrendChart series={series} />
+      <TrendChart series={series} currency={currency} />
     </section>
   ) : null
 
@@ -184,8 +196,8 @@ export function Insights({
         </div>
         <div className="insights-budget-body">
           <div className="budget-numbers">
-            <strong>{formatMoney(summary.expenses)}</strong>
-            <span>de {formatMoney(budget)}</span>
+            <strong>{formatCurrency(summary.expenses, currency)}</strong>
+            <span>de {formatCurrency(budget, currency)}</span>
           </div>
           <div
             className="progress progress-lg"
@@ -205,11 +217,11 @@ export function Insights({
           <p className="budget-note">
             {budgetRemaining >= 0 ? (
               <>
-                Te quedan <strong>{formatMoney(budgetRemaining)}</strong> para gastar este mes.
+                Te quedan <strong>{formatCurrency(budgetRemaining, currency)}</strong> para gastar este mes.
               </>
             ) : (
               <>
-                Te pasaste por <strong>{formatMoney(-budgetRemaining)}</strong>. Ajusta tus gastos
+                Te pasaste por <strong>{formatCurrency(-budgetRemaining, currency)}</strong>. Ajusta tus gastos
                 o tu presupuesto.
               </>
             )}
@@ -252,7 +264,13 @@ export function Insights({
         </div>
       </header>
 
-      <MonthToolbar month={month} onChange={onMonthChange} onOpenPicker={onOpenMonthPicker} />
+      <MonthToolbar
+        month={month}
+        onChange={onMonthChange}
+        onOpenPicker={onOpenMonthPicker}
+        currency={currency}
+        onCurrencyChange={onCurrencyChange}
+      />
 
       {!monthHasData ? (
         <>
@@ -277,7 +295,7 @@ export function Insights({
       ) : (
         <>
           <div className="kpi-grid" aria-label="Indicadores del mes">
-            <KpiCard label="Ingresos" value={formatMoney(summary.income)} icon={ArrowDownLeft} tone="income">
+            <KpiCard label="Ingresos" value={formatCurrency(summary.income, currency)} icon={ArrowDownLeft} tone="income">
               <DeltaNote
                 current={summary.income}
                 previous={previous.income}
@@ -285,7 +303,7 @@ export function Insights({
                 goodWhenUp
               />
             </KpiCard>
-            <KpiCard label="Gastos" value={formatMoney(summary.expenses)} icon={ArrowUpRight} tone="expense">
+            <KpiCard label="Gastos" value={formatCurrency(summary.expenses, currency)} icon={ArrowUpRight} tone="expense">
               <DeltaNote
                 current={summary.expenses}
                 previous={previous.expenses}
@@ -293,7 +311,7 @@ export function Insights({
                 goodWhenUp={false}
               />
             </KpiCard>
-            <KpiCard label="Balance neto" value={formatMoney(summary.balance)} icon={Wallet} tone="balance">
+            <KpiCard label="Balance neto" value={formatCurrency(summary.balance, currency)} icon={Wallet} tone="balance">
               <DeltaNote
                 current={summary.balance}
                 previous={previous.balance}
@@ -353,7 +371,7 @@ export function Insights({
                     items={expenseDonut}
                     size={126}
                     thickness={16}
-                    centerValue={formatCompact(summary.expenses)}
+                    centerValue={formatCompactCurrency(summary.expenses, currency)}
                     centerLabel="Gastos"
                     ariaLabel={`Distribución de gastos de ${monthLabel(month)}: ${expenseDonut
                       .map((d) => `${d.label} ${formatPercent(d.pct, 0)}`)
@@ -369,7 +387,7 @@ export function Insights({
                         />
                         <span className="cat-name">{item.label}</span>
                         <span className="cat-pct">{formatPercent(item.pct, 0)}</span>
-                        <span className="cat-amount">{formatMoney(item.total)}</span>
+                        <span className="cat-amount">{formatCurrency(item.total, currency)}</span>
                       </li>
                     ))}
                   </ul>
@@ -378,7 +396,7 @@ export function Insights({
               {expenseDonut.length > 0 ? (
                 <div className="cats-foot">
                   <span>Total gastos del mes</span>
-                  <strong>{formatMoney(summary.expenses)}</strong>
+                  <strong>{formatCurrency(summary.expenses, currency)}</strong>
                 </div>
               ) : null}
             </section>
@@ -414,7 +432,7 @@ export function Insights({
                     <div>
                       <span className="metric-label">Ganancia real de Uber</span>
                       <strong className={summary.uberRealProfit < 0 ? 'is-negative' : ''}>
-                        {formatMoney(summary.uberRealProfit)}
+                        {formatCurrency(summary.uberRealProfit, currency)}
                       </strong>
                       <p>Ingresos de Uber menos gastos de trabajo</p>
                     </div>
@@ -431,14 +449,14 @@ export function Insights({
                   <div className="perf-grid">
                     <div className="perf-item">
                       <span>Ingresos Uber</span>
-                      <strong>{formatMoney(summary.uberIncome)}</strong>
+                      <strong>{formatCurrency(summary.uberIncome, currency)}</strong>
                     </div>
                     <div className="perf-item">
                       <span>Gastos de trabajo</span>
                       <strong>
                         {summary.workExpenses > 0
-                          ? `-${formatMoney(summary.workExpenses)}`
-                          : formatMoney(0)}
+                          ? `-${formatCurrency(summary.workExpenses, currency)}`
+                          : formatCurrency(0, currency)}
                       </strong>
                     </div>
                     <div className="perf-item">
@@ -452,7 +470,7 @@ export function Insights({
                         <Coins size={13} aria-hidden="true" /> Promedio por viaje
                       </span>
                       <strong>
-                        {summary.uberTrips > 0 ? formatMoney(Math.round(summary.uberPerTrip)) : '—'}
+                        {summary.uberTrips > 0 ? formatCurrency(summary.uberPerTrip, currency) : '—'}
                       </strong>
                     </div>
                   </div>
@@ -505,8 +523,8 @@ export function Insights({
                   </div>
                   <p className="goal-note">
                     {goalPct >= 100
-                      ? `¡Meta cumplida! Superaste tu meta de ${formatMoney(uberGoal)}.`
-                      : `Llevas ${formatMoney(summary.uberIncome)} de ${formatMoney(uberGoal)}.`}
+                      ? `¡Meta cumplida! Superaste tu meta de ${formatCurrency(uberGoal, currency)}.`
+                      : `Llevas ${formatCurrency(summary.uberIncome, currency)} de ${formatCurrency(uberGoal, currency)}.`}
                   </p>
                 </div>
               ) : null}
@@ -559,7 +577,7 @@ export function Insights({
                       <span className="mix-dot mix-uber" aria-hidden="true" />
                       <div className="mix-main">
                         <strong>Uber</strong>
-                        <small>{formatMoney(summary.uberIncome)}</small>
+                        <small>{formatCurrency(summary.uberIncome, currency)}</small>
                       </div>
                       <span className="mix-pct">{formatPercent(uberIncomePct, 0)}</span>
                     </li>
@@ -567,14 +585,14 @@ export function Insights({
                       <span className="mix-dot mix-other" aria-hidden="true" />
                       <div className="mix-main">
                         <strong>Otros ingresos</strong>
-                        <small>{formatMoney(summary.otherIncome)}</small>
+                        <small>{formatCurrency(summary.otherIncome, currency)}</small>
                       </div>
                       <span className="mix-pct">{formatPercent(otherIncomePct, 0)}</span>
                     </li>
                   </ul>
                   <div className="cats-foot">
                     <span>Total ingresos del mes</span>
-                    <strong>{formatMoney(summary.income)}</strong>
+                    <strong>{formatCurrency(summary.income, currency)}</strong>
                   </div>
                 </>
               )}

@@ -1,4 +1,4 @@
-import type { CustomCategory, Settings, Transaction } from '../types'
+import type { CurrencyCode, CustomCategory, Settings, Transaction } from '../types'
 import {
   categoryMonthRows,
   categoryTotals,
@@ -12,8 +12,18 @@ import {
   paymentLabel,
   resolveCategoryForTransaction,
 } from './categories'
+import {
+  CURRENCY_CODES,
+  convertCurrency,
+  currencyMeta,
+  formatCurrency,
+  roundMoney,
+  toCop,
+  txCurrency,
+} from './currencies'
 import { formatDateTime, monthShortYear, toDateKey } from './dates'
 import { formatNumber } from './format'
+import { accountBalance, savingsTotals } from './savings'
 
 type WS = any
 type Row = Record<string, unknown>
@@ -39,6 +49,14 @@ const C = {
 }
 
 const MONEY_FMT = '"$ "#,##0;[Red]-"$ "#,##0'
+const MONEY_FMT_USD = '"US$ "#,##0.00;[Red]-"US$ "#,##0.00'
+const MONEY_FMT_CAD = '"CA$ "#,##0.00;[Red]-"CA$ "#,##0.00'
+
+function moneyFmt(currency: CurrencyCode): string {
+  if (currency === 'USD') return MONEY_FMT_USD
+  if (currency === 'CAD') return MONEY_FMT_CAD
+  return MONEY_FMT
+}
 const INT_FMT = '#,##0'
 const PCT_FMT = '0.0%'
 const DATE_FMT = 'dd/mm/yyyy'
@@ -203,7 +221,23 @@ function subtitleText(settings: Settings, count: number): string {
   const who = settings.userName ? `Reporte de ${settings.userName} · ` : ''
   const now = formatDateTime(new Date().toISOString())
   const movements = `${formatNumber(count)} ${count === 1 ? 'movimiento' : 'movimientos'}`
-  return `${who}Generado el ${now} · ${movements} · 5 hojas: Resumen, Movimientos, Uber, Mensual y Categorías`
+  const rates = settings.exchangeRates
+  const rateNote = `1 USD = ${formatCurrency(rates.usdCop, 'COP')} · 1 CAD = ${formatCurrency(rates.cadCop, 'COP')}`
+  return `${who}Generado el ${now} · ${movements} · 6 hojas: Resumen, Movimientos, Uber, Mensual, Categorías y Monedas · Resumen convertido a COP (${rateNote})`
+}
+
+/** Convierte los movimientos a COP para los reportes agregados. */
+function toCopTransactions(transactions: Transaction[], settings: Settings): Transaction[] {
+  const rates = settings.exchangeRates
+  return transactions.map((tx) => {
+    const currency = txCurrency(tx)
+    if (currency === 'COP') return tx
+    return {
+      ...tx,
+      amount: convertCurrency(tx.amount, currency, 'COP', rates),
+      currency: 'COP',
+    }
+  })
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -375,17 +409,18 @@ function buildMovimientos(wb: any, transactions: Transaction[], customCategories
     { width: 11 },
     { width: 10 },
     { width: 21 },
-    { width: 40 },
+    { width: 38 },
     { width: 16 },
     { width: 22 },
-    { width: 16 },
+    { width: 10 },
+    { width: 18 },
     { width: 18 },
   ]
   titleBlock(
     ws,
     'Movimientos',
-    `Todos los ingresos y gastos en orden cronológico · ${formatNumber(transactions.length)} registros · Montos en pesos colombianos (COP)`,
-    9,
+    `Todos los ingresos y gastos en orden cronológico · ${formatNumber(transactions.length)} registros · Cada monto en su moneda original (COP, USD o CAD)`,
+    10,
   )
   headerRow(ws, 4, [
     'Fecha',
@@ -395,14 +430,15 @@ function buildMovimientos(wb: any, transactions: Transaction[], customCategories
     'Descripción',
     'Método de pago',
     'Origen / Ámbito',
-    'Monto (COP)',
+    'Moneda',
+    'Monto',
     'Registrado',
   ])
 
   const sorted = sortTransactionsAsc(transactions)
   const startRow = 5
   if (sorted.length === 0) {
-    emptyMessage(ws, startRow, 9, 'Sin movimientos registrados.')
+    emptyMessage(ws, startRow, 10, 'Sin movimientos registrados.')
     return
   }
 
@@ -411,7 +447,8 @@ function buildMovimientos(wb: any, transactions: Transaction[], customCategories
     const fill = rowFill(idx)
     const category = resolveCategoryForTransaction(tx, customCategories)
     const isIncome = tx.type === 'income'
-    paintRange(ws, r, 1, 9, fill)
+    const currency = txCurrency(tx)
+    paintRange(ws, r, 1, 10, fill)
     dataCell(ws, r, 1, excelDate(tx.date), { numFmt: DATE_FMT, align: 'center', fill })
     dataCell(ws, r, 2, monthShortYear(tx.date.slice(0, 7)), { align: 'center', fill, color: C.muted })
     dataCell(ws, r, 3, isIncome ? 'Ingreso' : 'Gasto', {
@@ -428,30 +465,39 @@ function buildMovimientos(wb: any, transactions: Transaction[], customCategories
     })
     dataCell(ws, r, 6, paymentLabel(tx.paymentMethod), { fill })
     dataCell(ws, r, 7, domainLabel(tx), { fill, color: C.muted })
-    dataCell(ws, r, 8, tx.amount, {
-      numFmt: MONEY_FMT,
+    dataCell(ws, r, 8, currency, { align: 'center', bold: true, fill })
+    dataCell(ws, r, 9, tx.amount, {
+      numFmt: moneyFmt(currency),
       align: 'right',
       bold: true,
       fill,
       color: isIncome ? C.income : C.ink,
     })
-    dataCell(ws, r, 9, formatDateTime(tx.createdAt), { align: 'center', fill, color: C.muted, size: 9.5 })
+    dataCell(ws, r, 10, formatDateTime(tx.createdAt), { align: 'center', fill, color: C.muted, size: 9.5 })
   })
 
-  const totalRowIndex = startRow + sorted.length
-  const lastDataRow = totalRowIndex - 1
-  const sumAmounts = sorted.reduce((sum, tx) => sum + tx.amount, 0)
-  ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: lastDataRow, column: 9 } }
-  styleTotalRow(ws, totalRowIndex, 9)
-  totalLabelCell(ws, totalRowIndex, 'TOTAL', 1, 7)
-  totalValueCell(
-    ws,
-    totalRowIndex,
-    8,
-    { formula: `SUM(H${startRow}:H${lastDataRow})`, result: sumAmounts },
-    MONEY_FMT,
-  )
-  totalValueCell(ws, totalRowIndex, 9, '')
+  const lastDataRow = startRow + sorted.length - 1
+  ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: lastDataRow, column: 10 } }
+
+  // Totales separados por moneda: nunca se suman montos de divisas distintas.
+  let totalRow = lastDataRow + 1
+  for (const code of CURRENCY_CODES) {
+    const currencyTxs = sorted.filter((tx) => txCurrency(tx) === code)
+    if (currencyTxs.length === 0) continue
+    const sum = currencyTxs.reduce((acc, tx) => acc + tx.amount, 0)
+    styleTotalRow(ws, totalRow, 10)
+    totalLabelCell(ws, totalRow, `TOTAL ${code} (${currencyTxs.length} ${currencyTxs.length === 1 ? 'movimiento' : 'movimientos'})`, 1, 7)
+    totalValueCell(ws, totalRow, 8, code, undefined)
+    totalValueCell(
+      ws,
+      totalRow,
+      9,
+      { formula: `SUMIF(H${startRow}:H${lastDataRow},"${code}",I${startRow}:I${lastDataRow})`, result: sum },
+      moneyFmt(code),
+    )
+    totalValueCell(ws, totalRow, 10, '')
+    totalRow += 1
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -767,6 +813,188 @@ function buildCategorias(wb: any, transactions: Transaction[], customCategories:
   })
 }
 
+// ─────────────────────────────────────────────────────────────────────
+// Hoja 6 · Monedas y ahorros
+// ─────────────────────────────────────────────────────────────────────
+function buildMonedas(wb: any, transactions: Transaction[], settings: Settings) {
+  const ws = wb.addWorksheet('Monedas y ahorros', {
+    views: [{ showGridLines: false }],
+    pageSetup: { orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+  })
+  ws.properties.tabColor = { argb: C.income }
+  ws.columns = [
+    { width: 30 },
+    { width: 13 },
+    { width: 19 },
+    { width: 19 },
+    { width: 19 },
+    { width: 19 },
+    { width: 21 },
+  ]
+  titleBlock(
+    ws,
+    'Monedas y ahorros',
+    'Tasas de cambio, totales por moneda y cuentas de ahorro · Total general convertido a pesos colombianos (COP)',
+    7,
+  )
+
+  const rates = settings.exchangeRates
+  let r = 5
+
+  sectionTitle(ws, r, 'Tasas de cambio', 7)
+  r += 1
+  headerRow(ws, r, ['Par', 'Tasa', 'Equivalencia'])
+  ws.mergeCells(r, 3, r, 7)
+  r += 1
+  const rateRows: { label: string; value: number; currency: CurrencyCode; note: string }[] = [
+    {
+      label: '1 dólar americano (USD) en COP',
+      value: rates.usdCop,
+      currency: 'COP',
+      note: `1 USD = ${formatCurrency(rates.usdCop, 'COP')}`,
+    },
+    {
+      label: '1 dólar canadiense (CAD) en COP',
+      value: rates.cadCop,
+      currency: 'COP',
+      note: `1 CAD = ${formatCurrency(rates.cadCop, 'COP')}`,
+    },
+    {
+      label: '1 dólar americano (USD) en CAD',
+      value: convertCurrency(1, 'USD', 'CAD', rates),
+      currency: 'CAD',
+      note: `1 USD = ${formatCurrency(convertCurrency(1, 'USD', 'CAD', rates), 'CAD')}`,
+    },
+    {
+      label: '1 dólar canadiense (CAD) en USD',
+      value: convertCurrency(1, 'CAD', 'USD', rates),
+      currency: 'USD',
+      note: `1 CAD = ${formatCurrency(convertCurrency(1, 'CAD', 'USD', rates), 'USD')}`,
+    },
+  ]
+  rateRows.forEach((row, idx) => {
+    const fill = rowFill(idx)
+    paintRange(ws, r, 1, 7, fill)
+    dataCell(ws, r, 1, row.label, { bold: true, fill })
+    dataCell(ws, r, 2, row.value, { numFmt: moneyFmt(row.currency), align: 'right', bold: true, fill })
+    ws.mergeCells(r, 3, r, 7)
+    dataCell(ws, r, 3, row.note, { color: C.muted, fill })
+    r += 1
+  })
+
+  r += 1
+  sectionTitle(ws, r, 'Movimientos por moneda · todos los meses', 7)
+  r += 1
+  headerRow(ws, r, ['Moneda', 'Ingresos', 'Gastos', 'Balance', 'Equivalente en COP'])
+  ws.mergeCells(r, 5, r, 7)
+  r += 1
+  CURRENCY_CODES.forEach((code, idx) => {
+    const meta = currencyMeta(code)
+    const currencyTxs = transactions.filter((tx) => txCurrency(tx) === code)
+    const summary = summarize(currencyTxs)
+    const fill = rowFill(idx)
+    paintRange(ws, r, 1, 7, fill)
+    dataCell(ws, r, 1, `${code} · ${meta.name}`, { bold: true, fill })
+    dataCell(ws, r, 2, summary.income, { numFmt: moneyFmt(code), align: 'right', fill, color: C.income })
+    dataCell(ws, r, 3, summary.expenses, { numFmt: moneyFmt(code), align: 'right', fill, color: C.expense })
+    dataCell(ws, r, 4, summary.balance, {
+      numFmt: moneyFmt(code),
+      align: 'right',
+      bold: true,
+      fill,
+      color: summary.balance < 0 ? C.expense : C.income,
+    })
+    ws.mergeCells(r, 5, r, 7)
+    dataCell(ws, r, 5, toCop(summary.balance, code, rates), {
+      numFmt: MONEY_FMT,
+      align: 'right',
+      fill,
+      color: C.muted,
+    })
+    r += 1
+  })
+
+  r += 1
+  const accounts = settings.savingsAccounts
+  const movements = settings.savingsMovements
+  sectionTitle(ws, r, `Cuentas de ahorro · ${formatNumber(accounts.length)} ${accounts.length === 1 ? 'cuenta' : 'cuentas'}`, 7)
+  r += 1
+  headerRow(ws, r, ['Cuenta', 'Moneda', 'Saldo inicial', 'Abonos', 'Retiros', 'Saldo actual', 'Equivalente en COP'])
+  r += 1
+  if (accounts.length === 0) {
+    emptyMessage(ws, r, 7, 'Sin cuentas de ahorro registradas.')
+    r += 1
+  } else {
+    accounts.forEach((account, idx) => {
+      const fill = rowFill(idx)
+      const accMovs = movements.filter((m) => m.accountId === account.id)
+      const deposits = roundMoney(
+        accMovs.filter((m) => m.type === 'deposit').reduce((sum, m) => sum + m.amount, 0),
+        account.currency,
+      )
+      const withdrawals = roundMoney(
+        accMovs.filter((m) => m.type === 'withdrawal').reduce((sum, m) => sum + m.amount, 0),
+        account.currency,
+      )
+      const balance = accountBalance(account, movements)
+      paintRange(ws, r, 1, 7, fill)
+      dataCell(ws, r, 1, account.name, { bold: true, fill })
+      dataCell(ws, r, 2, account.currency, { align: 'center', fill })
+      dataCell(ws, r, 3, account.initialBalance, { numFmt: moneyFmt(account.currency), align: 'right', fill })
+      dataCell(ws, r, 4, deposits, { numFmt: moneyFmt(account.currency), align: 'right', fill, color: C.income })
+      dataCell(ws, r, 5, withdrawals, { numFmt: moneyFmt(account.currency), align: 'right', fill, color: C.expense })
+      dataCell(ws, r, 6, balance, {
+        numFmt: moneyFmt(account.currency),
+        align: 'right',
+        bold: true,
+        fill,
+        color: balance < 0 ? C.expense : C.ink,
+      })
+      dataCell(ws, r, 7, toCop(balance, account.currency, rates), {
+        numFmt: MONEY_FMT,
+        align: 'right',
+        fill,
+        color: C.muted,
+      })
+      r += 1
+    })
+  }
+
+  r += 1
+  sectionTitle(ws, r, 'Totales de ahorro por moneda', 7)
+  r += 1
+  headerRow(ws, r, ['Moneda', 'Cuentas', 'Total en moneda', 'Equivalente en COP'])
+  ws.mergeCells(r, 4, r, 7)
+  r += 1
+  const totals = savingsTotals(accounts, movements, 'COP', rates)
+  CURRENCY_CODES.forEach((code, idx) => {
+    const meta = currencyMeta(code)
+    const fill = rowFill(idx)
+    paintRange(ws, r, 1, 7, fill)
+    dataCell(ws, r, 1, `${code} · ${meta.name}`, { bold: true, fill })
+    dataCell(ws, r, 2, totals.counts[code], { numFmt: INT_FMT, align: 'center', fill })
+    dataCell(ws, r, 3, totals.native[code], {
+      numFmt: moneyFmt(code),
+      align: 'right',
+      bold: true,
+      fill,
+    })
+    ws.mergeCells(r, 4, r, 7)
+    dataCell(ws, r, 4, toCop(totals.native[code], code, rates), {
+      numFmt: MONEY_FMT,
+      align: 'right',
+      fill,
+      color: C.muted,
+    })
+    r += 1
+  })
+  styleTotalRow(ws, r, 7)
+  totalLabelCell(ws, r, 'TOTAL GENERAL (en COP)', 1, 3)
+  ws.mergeCells(r, 4, r, 7)
+  totalValueCell(ws, r, 4, totals.totalCop, MONEY_FMT)
+  ws.getCell(r, 4).alignment = { vertical: 'middle', horizontal: 'right' }
+}
+
 export function buildWorkbook(
   workbook: any,
   transactions: Transaction[],
@@ -777,18 +1005,20 @@ export function buildWorkbook(
   workbook.created = new Date()
   workbook.modified = new Date()
   workbook.title = 'Reporte financiero Ruta'
-  workbook.subject = 'Ingresos, gastos y rendimiento Uber'
+  workbook.subject = 'Ingresos, gastos, rendimiento Uber y ahorros por moneda'
   workbook.description =
-    'Reporte generado localmente por Ruta. Montos en pesos colombianos (COP).'
+    'Reporte generado localmente por Ruta. Movimientos en su moneda original; resúmenes convertidos a COP.'
   workbook.keywords = 'finanzas personales, uber, ingresos, gastos, contabilidad'
   workbook.calcProperties.fullCalcOnLoad = true
 
   const custom = settings.customCategories ?? []
-  buildResumen(workbook, transactions, settings, custom)
+  const copTransactions = toCopTransactions(transactions, settings)
+  buildResumen(workbook, copTransactions, settings, custom)
   buildMovimientos(workbook, transactions, custom)
-  buildUber(workbook, transactions, custom)
-  buildMensual(workbook, transactions)
-  buildCategorias(workbook, transactions, custom)
+  buildUber(workbook, copTransactions, custom)
+  buildMensual(workbook, copTransactions)
+  buildCategorias(workbook, copTransactions, custom)
+  buildMonedas(workbook, transactions, settings)
 }
 
 export function excelFilename(date: Date = new Date()): string {
@@ -822,4 +1052,5 @@ export const EXCEL_SHEETS = [
   'Uber',
   'Mensual',
   'Categorías',
+  'Monedas y ahorros',
 ] as const

@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react'
 import type {
+  CurrencyCode,
   CustomCategory,
   ExpenseScope,
   PaymentMethod,
@@ -31,8 +32,14 @@ import {
   resolveCategoryForTransaction,
 } from '../lib/categories'
 import { hexToRgba } from '../lib/color'
+import {
+  CURRENCY_CODES,
+  amountToInputValue,
+  currencyMeta,
+  parseCurrencyAmount,
+  rebaseAmountValue,
+} from '../lib/currencies'
 import { isValidDateKey, todayKey, yesterdayKey } from '../lib/dates'
-import { digitsToNumber } from '../lib/format'
 import { newId } from '../lib/validate'
 import { AmountInput } from './AmountInput'
 import { Sheet } from './Sheet'
@@ -66,11 +73,13 @@ export function TransactionSheet({
   const initialValues = useMemo(() => {
     if (initial) {
       const cat = resolveCategoryForTransaction(initial, customCategories)
+      const currency: CurrencyCode = initial.currency ?? 'COP'
       return {
         type: initial.type,
         scope: initial.scope ?? 'personal',
         category: cat.id,
-        amount: String(initial.amount),
+        currency,
+        amount: amountToInputValue(initial.amount, currency),
         date: initial.date,
         description: initial.description,
         paymentMethod: initial.paymentMethod,
@@ -78,6 +87,7 @@ export function TransactionSheet({
     }
     const type: TxType = seed?.type ?? 'expense'
     const scope: ExpenseScope = seed?.scope ?? 'personal'
+    const currency: CurrencyCode = seed?.currency ?? 'COP'
     const allowed = categoriesFor({ type, scope, custom: customCategories })
     const category =
       seed?.category && allowed.some((c) => c.id === seed.category)
@@ -87,6 +97,7 @@ export function TransactionSheet({
       type,
       scope,
       category,
+      currency,
       amount: '',
       date: seed?.date ?? todayKey(),
       description: '',
@@ -98,6 +109,7 @@ export function TransactionSheet({
   const [type, setType] = useState<TxType>(initialValues.type)
   const [scope, setScope] = useState<ExpenseScope>(initialValues.scope)
   const [category, setCategory] = useState(initialValues.category)
+  const [currency, setCurrency] = useState<CurrencyCode>(initialValues.currency)
   const [amount, setAmount] = useState(initialValues.amount)
   const [date, setDate] = useState(initialValues.date)
   const [description, setDescription] = useState(initialValues.description)
@@ -141,10 +153,17 @@ export function TransactionSheet({
     setCategory(defaultCategoryId({ type: 'expense', scope: next }))
   }
 
+  const handleCurrencyChange = (next: CurrencyCode) => {
+    if (next === currency) return
+    clearError()
+    setAmount((prev) => rebaseAmountValue(prev, currency, next))
+    setCurrency(next)
+  }
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const amountNumber = digitsToNumber(amount)
-    if (amountNumber <= 0) {
+    const amountNumber = parseCurrencyAmount(amount, currency)
+    if (!(amountNumber > 0)) {
       setError('Ingresa un monto mayor a 0 para poder guardar el movimiento.')
       setInvalidField('amount')
       amountRef.current?.focus()
@@ -166,6 +185,7 @@ export function TransactionSheet({
       id: initial?.id ?? newId(),
       type,
       amount: amountNumber,
+      currency,
       date,
       category: finalCategory,
       description: description.trim().slice(0, 140),
@@ -224,20 +244,38 @@ export function TransactionSheet({
           </div>
 
           <div className={`amount-block ${invalidField === 'amount' ? 'has-error' : ''}`.trim()}>
-            <label className="field-label" htmlFor={`${baseId}-amount`}>
-              Monto en pesos colombianos
-            </label>
+            <div className="amount-head">
+              <label className="field-label" htmlFor={`${baseId}-amount`}>
+                Monto en {currencyMeta(currency).name.toLowerCase()}
+              </label>
+              <div className="currency-chips" role="group" aria-label="Moneda del movimiento">
+                {CURRENCY_CODES.map((code) => (
+                  <button
+                    key={code}
+                    type="button"
+                    className={`currency-chip ${currency === code ? 'is-active' : ''}`.trim()}
+                    onClick={() => handleCurrencyChange(code)}
+                    aria-pressed={currency === code}
+                    aria-label={`Moneda ${code} — ${currencyMeta(code).name}`}
+                  >
+                    {code}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="amount-field">
               <AmountInput
                 id={`${baseId}-amount`}
                 value={amount}
-                onChange={(digits) => {
-                  setAmount(digits)
+                onChange={(raw) => {
+                  setAmount(raw)
                   clearError()
                 }}
                 inputRef={amountRef}
                 invalid={invalidField === 'amount'}
                 ariaLabel="Monto"
+                decimals={currency === 'COP' ? 0 : 2}
+                symbol={currencyMeta(currency).symbol}
               />
             </div>
             <p className="field-hint">

@@ -16,6 +16,8 @@ import {
   monthLabelCapitalized,
   monthParts,
 } from '../lib/dates'
+import type { CurrencyCode } from '../types'
+import { CURRENCY_CODES } from '../lib/currencies'
 import { Sheet } from './Sheet'
 
 interface MonthNavProps {
@@ -63,14 +65,41 @@ interface MonthToolbarProps {
   onOpenPicker: () => void
   /** Texto opcional a la derecha (ej. cantidad de movimientos). */
   aside?: string
+  currency?: CurrencyCode
+  onCurrencyChange?: (currency: CurrencyCode) => void
 }
 
-export function MonthToolbar({ month, onChange, onOpenPicker, aside }: MonthToolbarProps) {
+export function MonthToolbar({
+  month,
+  onChange,
+  onOpenPicker,
+  aside,
+  currency,
+  onCurrencyChange,
+}: MonthToolbarProps) {
   const isCurrent = month === currentMonthKey()
   return (
     <div className="month-toolbar">
       <MonthNav month={month} onChange={onChange} onOpenPicker={onOpenPicker} />
       <div className="month-toolbar-right">
+        {currency && onCurrencyChange ? (
+          <label className="currency-inline">
+            <span className="sr-only">Moneda de las finanzas</span>
+            <select
+              value={currency}
+              onChange={(event) => onCurrencyChange(event.target.value as CurrencyCode)}
+              aria-label="Moneda de las finanzas"
+              title="Moneda de las finanzas"
+            >
+              {CURRENCY_CODES.map((code) => (
+                <option key={code} value={code}>
+                  {code}
+                </option>
+              ))}
+            </select>
+            <ChevronDown size={13} className="currency-inline-caret" aria-hidden="true" />
+          </label>
+        ) : null}
         {aside ? <span className="month-aside">{aside}</span> : null}
         {!isCurrent ? (
           <button

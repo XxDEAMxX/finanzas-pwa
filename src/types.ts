@@ -1,4 +1,5 @@
 export type TxType = 'income' | 'expense'
+export type CurrencyCode = 'COP' | 'USD' | 'CAD'
 export type ThemeName = 'light' | 'dark' | 'pink'
 export type IncomeSource = 'uber' | 'other'
 export type ExpenseScope = 'personal' | 'work'
@@ -13,8 +14,10 @@ export type PaymentMethod =
 export interface Transaction {
   id: string
   type: TxType
-  /** Monto entero en pesos colombianos (COP). Para ingresos es el neto recibido. */
+  /** Monto en la moneda del movimiento (COP entero; USD/CAD con 2 decimales). */
   amount: number
+  /** Moneda del movimiento. */
+  currency: CurrencyCode
   /** Fecha local en formato YYYY-MM-DD. */
   date: string
   category: string
@@ -38,6 +41,33 @@ export interface CustomCategory {
   color: string
 }
 
+export interface ExchangeRates {
+  /** Pesos colombianos por 1 dólar americano. */
+  usdCop: number
+  /** Pesos colombianos por 1 dólar canadiense. */
+  cadCop: number
+}
+
+export type SavingsMovementType = 'deposit' | 'withdrawal'
+
+export interface SavingsAccount {
+  id: string
+  name: string
+  currency: CurrencyCode
+  initialBalance: number
+  createdAt: string
+}
+
+export interface SavingsMovement {
+  id: string
+  accountId: string
+  type: SavingsMovementType
+  amount: number
+  date: string
+  note: string
+  createdAt: string
+}
+
 export interface Settings {
   userName: string
   /** Presupuesto mensual de gastos totales. null = sin presupuesto. */
@@ -48,6 +78,12 @@ export interface Settings {
   theme: ThemeName
   /** Categorías creadas por el usuario (las de por defecto no se incluyen aquí). */
   customCategories: CustomCategory[]
+  /** Tasas editables para convertir entre COP, USD y CAD. */
+  exchangeRates: ExchangeRates
+  /** Cuentas de ahorro por divisa. */
+  savingsAccounts: SavingsAccount[]
+  /** Abonos y retiros de las cuentas de ahorro. */
+  savingsMovements: SavingsMovement[]
 }
 
 export interface BackupFile {
@@ -59,12 +95,13 @@ export interface BackupFile {
   transactions: Transaction[]
 }
 
-export type Tab = 'home' | 'movements' | 'insights' | 'settings'
+export type Tab = 'home' | 'movements' | 'savings' | 'insights' | 'settings'
 
 export type QuickAddKind = 'uber' | 'income' | 'expense'
 
 export interface TxFormSeed {
   type: TxType
+  currency?: CurrencyCode
   source?: IncomeSource
   scope?: ExpenseScope
   category?: string

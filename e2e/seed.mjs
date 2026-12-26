@@ -38,6 +38,7 @@ export function buildSeedBackup() {
       id: `seed-${String(index + 1).padStart(2, '0')}`,
       type: isIncome ? 'income' : 'expense',
       amount,
+      currency: 'COP',
       date,
       category: CATEGORY_IDS[tx.category],
       description: tx.description,
@@ -58,7 +59,16 @@ export function buildSeedBackup() {
     kind: 'backup',
     version: 1,
     exportedAt: new Date().toISOString(),
-    settings: { userName: 'Juan Pérez', monthlyBudget: 1200000, uberGoal: 1000000, theme: 'light', customCategories: [] },
+    settings: {
+      userName: 'Juan Pérez',
+      monthlyBudget: 1200000,
+      uberGoal: 1000000,
+      theme: 'light',
+      customCategories: [],
+      exchangeRates: { usdCop: 4000, cadCop: 2900 },
+      savingsAccounts: [],
+      savingsMovements: [],
+    },
     transactions,
   }
 }

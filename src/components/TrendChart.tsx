@@ -1,10 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { MonthSummary } from '../lib/calc'
+import type { CurrencyCode } from '../types'
 import { monthLabelCapitalized, monthShort } from '../lib/dates'
-import { formatAxisMoney, formatMoney } from '../lib/format'
+import { formatAxisCurrency, formatCurrency } from '../lib/currencies'
 
 interface TrendChartProps {
   series: MonthSummary[]
+  currency?: CurrencyCode
 }
 
 function niceCeil(value: number): number {
@@ -24,7 +26,7 @@ function niceCeil(value: number): number {
  * Barras agrupadas de ingresos vs. gastos por mes. Mide el ancho real del
  * contenedor para que los textos conserven su tamaño en iPhone y escritorio.
  */
-export function TrendChart({ series }: TrendChartProps) {
+export function TrendChart({ series, currency = 'COP' }: TrendChartProps) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(560)
 
@@ -67,9 +69,7 @@ export function TrendChart({ series }: TrendChartProps) {
   const ariaSummary = series
     .map(
       (m) =>
-        `${monthLabelCapitalized(m.month)}: ingresos ${formatMoney(m.income)}, gastos ${formatMoney(
-          m.expenses,
-        )}`,
+        `${monthLabelCapitalized(m.month)}: ingresos ${formatCurrency(m.income, currency)}, gastos ${formatCurrency(m.expenses, currency)}`,
     )
     .join('. ')
 
@@ -119,7 +119,7 @@ export function TrendChart({ series }: TrendChartProps) {
                 fontWeight={500}
                 className="trend-tick-label"
               >
-                {formatAxisMoney(tick)}
+                {formatAxisCurrency(tick, currency)}
               </text>
             </g>
           )
@@ -136,9 +136,7 @@ export function TrendChart({ series }: TrendChartProps) {
           return (
             <g key={m.month}>
               <title>
-                {`${monthLabelCapitalized(m.month)} · Ingresos ${formatMoney(
-                  m.income,
-                )} · Gastos ${formatMoney(m.expenses)} · Balance ${formatMoney(m.balance)}`}
+                {`${monthLabelCapitalized(m.month)} · Ingresos ${formatCurrency(m.income, currency)} · Gastos ${formatCurrency(m.expenses, currency)} · Balance ${formatCurrency(m.balance, currency)}`}
               </title>
               {m.income > 0 ? (
                 <rect

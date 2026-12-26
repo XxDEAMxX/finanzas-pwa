@@ -106,6 +106,9 @@ export function SettingsScreen({
     uberGoal: goalDigits ? Number(goalDigits) : null,
     theme: settings.theme,
     customCategories: settings.customCategories,
+    exchangeRates: settings.exchangeRates,
+    savingsAccounts: settings.savingsAccounts,
+    savingsMovements: settings.savingsMovements,
   }
   const dirty =
     normalized.userName !== settings.userName ||
@@ -653,7 +656,7 @@ export function SettingsScreen({
         </section>
 
         <footer className="settings-footer">
-          <span>Ruta 1.4.0</span>
+          <span>Ruta 1.5.0</span>
           <span aria-hidden="true">·</span>
           <span>Hecho para tu día a día</span>
         </footer>

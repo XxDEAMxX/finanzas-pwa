@@ -7,7 +7,7 @@ import {
 } from '../lib/categories'
 import { hexToRgba } from '../lib/color'
 import { dateShortNoWeekday } from '../lib/dates'
-import { formatSignedMoney } from '../lib/format'
+import { formatSignedCurrency, txCurrency } from '../lib/currencies'
 
 interface TxRowProps {
   tx: Transaction
@@ -83,7 +83,7 @@ export function TxRow({
         <span className="tx-meta">{meta}</span>
       </span>
       <span className={`tx-amount tx-amount-${tx.type}`}>
-        {formatSignedMoney(tx.amount, tx.type)}
+        {formatSignedCurrency(tx.amount, tx.type, txCurrency(tx))}
       </span>
       {showChevron ? (
         <span className="tx-chevron" aria-hidden="true">

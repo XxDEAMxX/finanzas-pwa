@@ -1,9 +1,13 @@
 import type {
   BackupFile,
+  CurrencyCode,
   CustomCategory,
+  ExchangeRates,
   ExpenseScope,
   IncomeSource,
   PaymentMethod,
+  SavingsAccount,
+  SavingsMovement,
   Settings,
   ThemeName,
   Transaction,
@@ -15,6 +19,12 @@ import {
   isHexColor,
   isPaymentMethod,
 } from './categories'
+import {
+  DEFAULT_EXCHANGE_RATES,
+  isCurrencyCode,
+  normalizeCurrency,
+  roundMoney,
+} from './currencies'
 import { isValidDateKey, todayKey } from './dates'
 
 export const THEME_NAMES: ThemeName[] = ['light', 'dark', 'pink']
@@ -29,6 +39,9 @@ export const DEFAULT_SETTINGS: Settings = {
   uberGoal: null,
   theme: 'light',
   customCategories: [],
+  exchangeRates: { ...DEFAULT_EXCHANGE_RATES },
+  savingsAccounts: [],
+  savingsMovements: [],
 }
 
 export const MAX_CUSTOM_CATEGORIES = 80
@@ -73,10 +86,10 @@ export function newId(): string {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-function cleanAmount(value: unknown): number | null {
+function cleanAmount(value: unknown, currency: CurrencyCode): number | null {
   const n = typeof value === 'string' ? Number(value) : value
   if (typeof n !== 'number' || !Number.isFinite(n)) return null
-  const rounded = Math.round(n)
+  const rounded = roundMoney(n, currency)
   return rounded > 0 && rounded <= 9_999_999_999 ? rounded : null
 }
 
@@ -86,6 +99,86 @@ function cleanIsoDate(value: unknown, fallback: string): string {
     if (!Number.isNaN(d.getTime())) return d.toISOString()
   }
   return fallback
+}
+
+export function normalizeExchangeRates(raw: unknown): ExchangeRates {
+  if (!isRecord(raw)) return { ...DEFAULT_EXCHANGE_RATES }
+  const clean = (value: unknown, fallback: number): number => {
+    const n = typeof value === 'number' ? value : Number(value)
+    if (!Number.isFinite(n) || n <= 0 || n > 1_000_000) return fallback
+    return Math.round((n + Number.EPSILON) * 100) / 100
+  }
+  return {
+    usdCop: clean(raw.usdCop, DEFAULT_EXCHANGE_RATES.usdCop),
+    cadCop: clean(raw.cadCop, DEFAULT_EXCHANGE_RATES.cadCop),
+  }
+}
+
+export function normalizeSavingsAccounts(raw: unknown): SavingsAccount[] {
+  if (!Array.isArray(raw)) return []
+  const result: SavingsAccount[] = []
+  const ids = new Set<string>()
+  for (const item of raw) {
+    if (!isRecord(item)) continue
+    if (!isCurrencyCode(item.currency)) continue
+    const name = typeof item.name === 'string' ? item.name.trim().slice(0, 40) : ''
+    if (!name) continue
+    let id = typeof item.id === 'string' ? item.id.trim().slice(0, 80) : ''
+    if (!id) id = `acc_${newId()}`
+    else if (ids.has(id) || !id.startsWith('acc_')) continue
+    const initialRaw = typeof item.initialBalance === 'string' ? Number(item.initialBalance) : item.initialBalance
+    const initial =
+      typeof initialRaw === 'number' && Number.isFinite(initialRaw) && initialRaw >= 0
+        ? roundMoney(Math.min(initialRaw, 9_999_999_999), item.currency)
+        : 0
+    ids.add(id)
+    result.push({
+      id,
+      name,
+      currency: item.currency,
+      initialBalance: initial,
+      createdAt: cleanIsoDate(item.createdAt, new Date().toISOString()),
+    })
+    if (result.length >= 50) break
+  }
+  return result
+}
+
+export function normalizeSavingsMovements(
+  raw: unknown,
+  accounts: SavingsAccount[],
+): SavingsMovement[] {
+  if (!Array.isArray(raw)) return []
+  const accountMap = new Map(accounts.map((a) => [a.id, a]))
+  const result: SavingsMovement[] = []
+  const ids = new Set<string>()
+  for (const item of raw) {
+    if (!isRecord(item)) continue
+    if (item.type !== 'deposit' && item.type !== 'withdrawal') continue
+    if (typeof item.accountId !== 'string') continue
+    const account = accountMap.get(item.accountId)
+    if (!account) continue
+    const amountRaw = typeof item.amount === 'string' ? Number(item.amount) : item.amount
+    if (typeof amountRaw !== 'number' || !Number.isFinite(amountRaw)) continue
+    const amount = roundMoney(amountRaw, account.currency)
+    if (amount <= 0 || amount > 9_999_999_999) continue
+    if (!isValidDateKey(item.date)) continue
+    let id = typeof item.id === 'string' ? item.id.trim().slice(0, 80) : ''
+    if (!id) id = `mov_${newId()}`
+    else if (ids.has(id) || !id.startsWith('mov_')) continue
+    ids.add(id)
+    result.push({
+      id,
+      accountId: account.id,
+      type: item.type,
+      amount,
+      date: item.date,
+      note: typeof item.note === 'string' ? item.note.trim().slice(0, 120) : '',
+      createdAt: cleanIsoDate(item.createdAt, new Date().toISOString()),
+    })
+    if (result.length >= 5000) break
+  }
+  return result
 }
 
 export function normalizeSettings(raw: unknown): Settings {
@@ -104,7 +197,19 @@ export function normalizeSettings(raw: unknown): Settings {
       : null
   const theme: ThemeName = isThemeName(raw.theme) ? raw.theme : 'light'
   const customCategories = normalizeCustomCategories(raw.customCategories)
-  return { userName, monthlyBudget, uberGoal, theme, customCategories }
+  const exchangeRates = normalizeExchangeRates(raw.exchangeRates)
+  const savingsAccounts = normalizeSavingsAccounts(raw.savingsAccounts)
+  const savingsMovements = normalizeSavingsMovements(raw.savingsMovements, savingsAccounts)
+  return {
+    userName,
+    monthlyBudget,
+    uberGoal,
+    theme,
+    customCategories,
+    exchangeRates,
+    savingsAccounts,
+    savingsMovements,
+  }
 }
 
 /**
@@ -118,7 +223,8 @@ export function normalizeTransaction(
 ): Transaction | null {
   if (!isRecord(raw)) return null
   if (raw.type !== 'income' && raw.type !== 'expense') return null
-  const amount = cleanAmount(raw.amount)
+  const currency = normalizeCurrency(raw.currency)
+  const amount = cleanAmount(raw.amount, currency)
   if (amount === null) return null
   if (!isValidDateKey(raw.date)) return null
 
@@ -175,6 +281,7 @@ export function normalizeTransaction(
     id,
     type,
     amount,
+    currency,
     date: raw.date,
     category,
     description,

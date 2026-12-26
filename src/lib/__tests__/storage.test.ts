@@ -38,6 +38,7 @@ const TX_A: Transaction = {
   id: 'a',
   type: 'income',
   amount: 185000,
+  currency: 'COP',
   date: '2026-12-23',
   category: 'uber_viajes',
   description: 'Turno',
@@ -51,6 +52,7 @@ const TX_B: Transaction = {
   id: 'b',
   type: 'expense',
   amount: 45000,
+  currency: 'COP',
   date: '2026-12-23',
   category: 'gasolina',
   description: 'Tanqueada',
@@ -67,6 +69,13 @@ const SETTINGS: Settings = {
   theme: 'dark',
   customCategories: [
     { id: 'custom_mascotas', label: 'Mascotas', type: 'expense', icon: 'paw', color: '#7C3AED' },
+  ],
+  exchangeRates: { usdCop: 4050, cadCop: 2950 },
+  savingsAccounts: [
+    { id: 'acc_usd', name: 'Ahorro USD', currency: 'USD', initialBalance: 100, createdAt: '2026-12-01T12:00:00.000Z' },
+  ],
+  savingsMovements: [
+    { id: 'mov_1', accountId: 'acc_usd', type: 'deposit', amount: 25.5, date: '2026-12-02', note: '', createdAt: '2026-12-02T12:00:00.000Z' },
   ],
 }
 
@@ -152,13 +161,31 @@ describe('almacenamiento local', () => {
     memory.setItem(STORAGE_KEYS.SETTINGS_KEY, '{tampoco')
     const loaded = await loadSnapshot()
     expect(loaded.transactions).toEqual([])
-    expect(loaded.settings).toEqual({ userName: '', monthlyBudget: null, uberGoal: null, theme: 'light', customCategories: [] })
+    expect(loaded.settings).toEqual({
+      userName: '',
+      monthlyBudget: null,
+      uberGoal: null,
+      theme: 'light',
+      customCategories: [],
+      exchangeRates: { usdCop: 4000, cadCop: 2900 },
+      savingsAccounts: [],
+      savingsMovements: [],
+    })
     expect(loaded.recovered).toBe(false)
   })
 
   it('guarda una lista vacía al borrar todo', async () => {
     await saveSnapshot([TX_A], SETTINGS)
-    await saveSnapshot([], { userName: '', monthlyBudget: null, uberGoal: null, theme: 'light', customCategories: [] })
+    await saveSnapshot([], {
+      userName: '',
+      monthlyBudget: null,
+      uberGoal: null,
+      theme: 'light',
+      customCategories: [],
+      exchangeRates: { usdCop: 4000, cadCop: 2900 },
+      savingsAccounts: [],
+      savingsMovements: [],
+    })
     await __resetStorageForTests()
     const loaded = await loadSnapshot()
     // No debe "recuperar" movimientos antiguos: la copia local también quedó vacía.

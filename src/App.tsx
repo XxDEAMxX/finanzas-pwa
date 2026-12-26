@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FileUp as FileUpIcon, Trash2 as TrashIcon, User, WifiOff } from 'lucide-react'
 import type {
+  CurrencyCode,
   CustomCategory,
+  ExchangeRates,
   QuickAddKind,
+  SavingsAccount,
+  SavingsMovement,
   Settings,
   StorageInfo,
   Tab,
@@ -23,6 +27,7 @@ import {
   readFileText,
   shareFile,
 } from './lib/delivery'
+import { normalizeCurrency } from './lib/currencies'
 import { createExcelFile } from './lib/excel'
 import { formatNumber, initials, pluralize } from './lib/format'
 import {
@@ -52,12 +57,31 @@ import { TransactionSheet } from './components/TransactionSheet'
 import { Dashboard } from './screens/Dashboard'
 import { Insights } from './screens/Insights'
 import { Movements } from './screens/Movements'
+import { SavingsScreen } from './screens/SavingsScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
 
 interface TxFormState {
   initial?: Transaction
   seed?: TxFormSeed
   formKey: number
+}
+
+const CURRENCY_STORAGE_KEY = 'ruta.currency.v1'
+
+function readStoredCurrency(): CurrencyCode {
+  try {
+    return normalizeCurrency(window.localStorage.getItem(CURRENCY_STORAGE_KEY))
+  } catch {
+    return 'COP'
+  }
+}
+
+function storeCurrency(currency: CurrencyCode): void {
+  try {
+    window.localStorage.setItem(CURRENCY_STORAGE_KEY, currency)
+  } catch {
+    // sin almacenamiento: se mantiene en memoria
+  }
 }
 
 const THEME_META_COLOR: Record<ThemeName, string> = {
@@ -95,6 +119,7 @@ export default function App() {
   const [loaded, setLoaded] = useState(false)
   const [tab, setTab] = useState<Tab>('home')
   const [month, setMonth] = useState(currentMonthKey())
+  const [currency, setCurrency] = useState<CurrencyCode>(() => readStoredCurrency())
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [settings, setSettings] = useState<Settings>({ ...DEFAULT_SETTINGS })
   const [storage, setStorage] = useState<StorageInfo>({
@@ -257,10 +282,21 @@ export default function App() {
   const openQuickAdd = useCallback(() => setQuickAddOpen(true), [])
   const openMonthPicker = useCallback(() => setMonthPickerOpen(true), [])
 
-  const startNew = useCallback((kind: QuickAddKind) => {
-    setQuickAddOpen(false)
-    formSeq.current += 1
-    setTxForm({ seed: seedForKind(kind), formKey: formSeq.current })
+  const startNew = useCallback(
+    (kind: QuickAddKind) => {
+      setQuickAddOpen(false)
+      formSeq.current += 1
+      setTxForm({
+        seed: { ...seedForKind(kind), currency },
+        formKey: formSeq.current,
+      })
+    },
+    [currency],
+  )
+
+  const handleCurrencyChange = useCallback((next: CurrencyCode) => {
+    setCurrency(next)
+    storeCurrency(next)
   }, [])
 
   const openEdit = useCallback((tx: Transaction) => {
@@ -278,6 +314,10 @@ export default function App() {
       const res = await commit(next)
       if (!(res.idbOk || res.localOk)) return
       setMonth(monthKeyOf(tx.date))
+      if (tx.currency && tx.currency !== currency) {
+        setCurrency(tx.currency)
+        storeCurrency(tx.currency)
+      }
       if (exists) {
         showToast('Movimiento actualizado')
       } else if (tx.type === 'income') {
@@ -286,7 +326,7 @@ export default function App() {
         showToast('Gasto registrado')
       }
     },
-    [commit, showToast],
+    [commit, showToast, currency],
   )
 
   const restoreDeleted = useCallback(
@@ -389,6 +429,106 @@ export default function App() {
       })
       if (res.idbOk || res.localOk) {
         showToast(`Categoría “${category.label}” eliminada`)
+        return true
+      }
+      return false
+    },
+    [commit, showToast],
+  )
+
+  const handleAddAccount = useCallback(
+    async (input: Omit<SavingsAccount, 'id' | 'createdAt'>): Promise<boolean> => {
+      const current = settingsRef.current
+      const account: SavingsAccount = {
+        ...input,
+        id: `acc_${newId()}`,
+        createdAt: new Date().toISOString(),
+      }
+      const res = await commit(txsRef.current, {
+        ...current,
+        savingsAccounts: [...current.savingsAccounts, account],
+      })
+      if (res.idbOk || res.localOk) {
+        showToast(`Cuenta “${account.name}” creada`)
+        return true
+      }
+      return false
+    },
+    [commit, showToast],
+  )
+
+  const handleRenameAccount = useCallback(
+    async (id: string, name: string): Promise<boolean> => {
+      const current = settingsRef.current
+      const clean = name.trim().slice(0, 40)
+      if (!clean) return false
+      const res = await commit(txsRef.current, {
+        ...current,
+        savingsAccounts: current.savingsAccounts.map((a) =>
+          a.id === id ? { ...a, name: clean } : a,
+        ),
+      })
+      if (res.idbOk || res.localOk) {
+        showToast('Cuenta actualizada')
+        return true
+      }
+      return false
+    },
+    [commit, showToast],
+  )
+
+  const handleDeleteAccount = useCallback(
+    async (id: string): Promise<boolean> => {
+      const current = settingsRef.current
+      const account = current.savingsAccounts.find((a) => a.id === id)
+      if (!account) return false
+      const res = await commit(txsRef.current, {
+        ...current,
+        savingsAccounts: current.savingsAccounts.filter((a) => a.id !== id),
+        savingsMovements: current.savingsMovements.filter((m) => m.accountId !== id),
+      })
+      if (res.idbOk || res.localOk) {
+        showToast(`Cuenta “${account.name}” eliminada`)
+        return true
+      }
+      return false
+    },
+    [commit, showToast],
+  )
+
+  const handleAddSavingsMovement = useCallback(
+    async (input: Omit<SavingsMovement, 'id' | 'createdAt'>): Promise<boolean> => {
+      const current = settingsRef.current
+      const account = current.savingsAccounts.find((a) => a.id === input.accountId)
+      if (!account) return false
+      const movement: SavingsMovement = {
+        ...input,
+        id: `mov_${newId()}`,
+        createdAt: new Date().toISOString(),
+      }
+      const res = await commit(txsRef.current, {
+        ...current,
+        savingsMovements: [...current.savingsMovements, movement],
+      })
+      if (res.idbOk || res.localOk) {
+        showToast(
+          movement.type === 'deposit'
+            ? `Abono registrado en “${account.name}”`
+            : `Retiro registrado en “${account.name}”`,
+        )
+        return true
+      }
+      return false
+    },
+    [commit, showToast],
+  )
+
+  const handleUpdateRates = useCallback(
+    async (rates: ExchangeRates): Promise<boolean> => {
+      const current = settingsRef.current
+      const res = await commit(txsRef.current, { ...current, exchangeRates: rates })
+      if (res.idbOk || res.localOk) {
+        showToast('Tasas de cambio guardadas')
         return true
       }
       return false
@@ -530,6 +670,8 @@ export default function App() {
     const res = await commit([], { ...DEFAULT_SETTINGS })
     if (!(res.idbOk || res.localOk)) return
     setMonth(currentMonthKey())
+    setCurrency('COP')
+    storeCurrency('COP')
     showToast('Todos los datos fueron borrados de este dispositivo.', { tone: 'info' })
   }, [commit, showToast])
 
@@ -591,6 +733,8 @@ export default function App() {
               transactions={transactions}
               settings={settings}
               month={month}
+              currency={currency}
+              onCurrencyChange={handleCurrencyChange}
               onMonthChange={setMonth}
               onOpenMonthPicker={openMonthPicker}
               onQuickAdd={startNew}
@@ -603,10 +747,22 @@ export default function App() {
               transactions={transactions}
               customCategories={settings.customCategories}
               month={month}
+              currency={currency}
+              onCurrencyChange={handleCurrencyChange}
               onMonthChange={setMonth}
               onOpenMonthPicker={openMonthPicker}
               onEdit={openEdit}
               onOpenQuickAdd={openQuickAdd}
+            />
+          ) : null}
+          {tab === 'savings' ? (
+            <SavingsScreen
+              settings={settings}
+              onAddAccount={handleAddAccount}
+              onRenameAccount={handleRenameAccount}
+              onDeleteAccount={handleDeleteAccount}
+              onAddMovement={handleAddSavingsMovement}
+              onUpdateRates={handleUpdateRates}
             />
           ) : null}
           {tab === 'insights' ? (
@@ -614,6 +770,8 @@ export default function App() {
               transactions={transactions}
               settings={settings}
               month={month}
+              currency={currency}
+              onCurrencyChange={handleCurrencyChange}
               onMonthChange={setMonth}
               onOpenMonthPicker={openMonthPicker}
               onOpenQuickAdd={openQuickAdd}
