@@ -223,7 +223,14 @@ export function Dashboard({
               ) : (
                 <div className="tx-list tx-list-dashboard">
                   {recent.map((tx) => (
-                    <TxRow key={tx.id} tx={tx} onClick={onEdit} compact showChevron />
+                    <TxRow
+                      key={tx.id}
+                      tx={tx}
+                      onClick={onEdit}
+                      compact
+                      showChevron
+                      customCategories={settings.customCategories}
+                    />
                   ))}
                 </div>
               )}

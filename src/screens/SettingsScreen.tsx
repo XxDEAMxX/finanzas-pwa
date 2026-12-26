@@ -9,15 +9,29 @@ import {
   HardDrive,
   LoaderCircle,
   Palette,
+  Pencil,
+  Plus,
   Share,
   ShieldCheck,
   SquarePlus,
+  Tags,
   Trash2,
   User,
 } from 'lucide-react'
-import type { Settings, StorageInfo, ThemeName, Transaction } from '../types'
+import type {
+  CustomCategory,
+  Settings,
+  StorageInfo,
+  ThemeName,
+  Transaction,
+  TxType,
+} from '../types'
 import { isIOS, isStandalone } from '../lib/delivery'
-import { formatNumber, pluralize } from '../lib/format'
+import { formatNumber, normalizeText, pluralize } from '../lib/format'
+import { CATEGORIES, getCustomIcon } from '../lib/categories'
+import { hexToRgba } from '../lib/color'
+import { CategorySheet } from '../components/CategorySheet'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import { AmountInput } from '../components/AmountInput'
 
 interface SettingsScreenProps {
@@ -27,6 +41,9 @@ interface SettingsScreenProps {
   exporting: boolean
   onSaveSettings: (next: Settings) => Promise<void>
   onThemeChange: (theme: ThemeName) => Promise<void> | void
+  onAddCategory: (category: Omit<CustomCategory, 'id'>) => Promise<boolean>
+  onUpdateCategory: (category: CustomCategory) => Promise<boolean>
+  onDeleteCategory: (categoryId: string) => Promise<boolean>
   onExportExcel: () => void
   onExportBackup: () => void
   onImportFile: (file: File) => void
@@ -48,6 +65,9 @@ export function SettingsScreen({
   exporting,
   onSaveSettings,
   onThemeChange,
+  onAddCategory,
+  onUpdateCategory,
+  onDeleteCategory,
   onExportExcel,
   onExportBackup,
   onImportFile,
@@ -61,6 +81,15 @@ export function SettingsScreen({
     settings.uberGoal ? String(settings.uberGoal) : '',
   )
   const [saving, setSaving] = useState(false)
+  const [categoryType, setCategoryType] = useState<TxType>('expense')
+  const [categorySheet, setCategorySheet] = useState<{
+    initial?: CustomCategory
+    type: TxType
+    key: number
+  } | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<CustomCategory | null>(null)
+  const [deletingCategory, setDeletingCategory] = useState(false)
+  const sheetSeq = useRef(0)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   // Solo se sincroniza cuando cambian los campos del formulario; así, cambiar
@@ -76,6 +105,7 @@ export function SettingsScreen({
     monthlyBudget: budgetDigits ? Number(budgetDigits) : null,
     uberGoal: goalDigits ? Number(goalDigits) : null,
     theme: settings.theme,
+    customCategories: settings.customCategories,
   }
   const dirty =
     normalized.userName !== settings.userName ||
@@ -90,6 +120,46 @@ export function SettingsScreen({
       await onSaveSettings(normalized)
     } finally {
       setSaving(false)
+    }
+  }
+
+  const builtInForType = CATEGORIES.filter((c) => c.type === categoryType)
+  const customForType = settings.customCategories.filter((c) => c.type === categoryType)
+  const categoryUsage = (id: string) => transactions.filter((t) => t.category === id).length
+
+  const openCategorySheet = (type: TxType, initial?: CustomCategory) => {
+    sheetSeq.current += 1
+    setCategorySheet({ type, initial, key: sheetSeq.current })
+  }
+
+  const handleCategorySubmit = async (
+    data: Omit<CustomCategory, 'id'>,
+    id?: string,
+  ): Promise<string | null> => {
+    const labelKey = normalizeText(data.label)
+    const existing = [
+      ...CATEGORIES.filter((c) => c.type === data.type),
+      ...settings.customCategories.filter((c) => c.type === data.type && c.id !== id),
+    ]
+    if (existing.some((c) => normalizeText(c.label) === labelKey)) {
+      return 'Ya existe una categoría con ese nombre.'
+    }
+    const saved = id
+      ? await onUpdateCategory({ ...data, id })
+      : await onAddCategory(data)
+    if (!saved) return 'No se pudo guardar la categoría. Intenta de nuevo.'
+    setCategorySheet(null)
+    return null
+  }
+
+  const confirmDeleteCategory = async () => {
+    if (!deleteTarget || deletingCategory) return
+    setDeletingCategory(true)
+    try {
+      await onDeleteCategory(deleteTarget.id)
+      setDeleteTarget(null)
+    } finally {
+      setDeletingCategory(false)
     }
   }
 
@@ -234,6 +304,131 @@ export function SettingsScreen({
             </button>
           </div>
         </form>
+
+        {/* Categorías personalizadas */}
+        <section className="card settings-card category-manager" aria-labelledby="categories-title">
+          <div className="card-head">
+            <div>
+              <h2 id="categories-title" className="card-title">
+                <span className="title-icon">
+                  <Tags size={17} aria-hidden="true" />
+                </span>
+                Categorías
+              </h2>
+              <p className="card-sub">
+                Crea tus propias categorías. Las categorías por defecto se conservan.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-soft btn-sm category-add-btn"
+              onClick={() => openCategorySheet(categoryType)}
+            >
+              <Plus size={15} aria-hidden="true" />
+              Nueva
+            </button>
+          </div>
+
+          <div className="segmented segmented-filter category-tabs" role="group" aria-label="Tipo de categorías">
+            <button
+              type="button"
+              className={`seg-btn ${categoryType === 'expense' ? 'is-active is-dark' : ''}`.trim()}
+              onClick={() => setCategoryType('expense')}
+              aria-pressed={categoryType === 'expense'}
+            >
+              Gastos
+            </button>
+            <button
+              type="button"
+              className={`seg-btn ${categoryType === 'income' ? 'is-active is-dark' : ''}`.trim()}
+              onClick={() => setCategoryType('income')}
+              aria-pressed={categoryType === 'income'}
+            >
+              Ingresos
+            </button>
+          </div>
+
+          {customForType.length === 0 ? (
+            <p className="category-empty">
+              Aún no tienes categorías propias de{' '}
+              {categoryType === 'expense' ? 'gastos' : 'ingresos'}. Toca “Nueva” para crear la
+              primera.
+            </p>
+          ) : (
+            <ul className="custom-cat-list">
+              {customForType.map((cat) => {
+                const Icon = getCustomIcon(cat.icon)
+                const used = categoryUsage(cat.id)
+                return (
+                  <li key={cat.id} className="custom-cat-row">
+                    <span
+                      className="tx-icon"
+                      style={{
+                        backgroundColor: hexToRgba(cat.color, 0.12),
+                        color: cat.color,
+                      }}
+                      aria-hidden="true"
+                    >
+                      <Icon size={18} strokeWidth={2.2} />
+                    </span>
+                    <div className="custom-cat-info">
+                      <strong>{cat.label}</strong>
+                      <span>
+                        {formatNumber(used)} {pluralize(used, 'movimiento', 'movimientos')}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="mini-icon-btn"
+                      onClick={() => openCategorySheet(cat.type, cat)}
+                      aria-label={`Editar categoría ${cat.label}`}
+                    >
+                      <Pencil size={16} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="mini-icon-btn is-danger"
+                      onClick={() => setDeleteTarget(cat)}
+                      aria-label={`Eliminar categoría ${cat.label}`}
+                    >
+                      <Trash2 size={16} aria-hidden="true" />
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+
+          <details className="default-cats">
+            <summary>
+              Categorías por defecto ({builtInForType.length})
+            </summary>
+            <ul className="default-cat-grid">
+              {builtInForType.map((cat) => {
+                const Icon = cat.icon
+                return (
+                  <li key={cat.id} className="default-cat-chip">
+                    <span
+                      style={{
+                        backgroundColor: hexToRgba(cat.color, 0.12),
+                        color: cat.color,
+                      }}
+                      aria-hidden="true"
+                    >
+                      <Icon size={14} strokeWidth={2.2} />
+                    </span>
+                    {cat.label}
+                  </li>
+                )
+              })}
+            </ul>
+          </details>
+
+          <p className="backup-note">
+            Tus categorías propias se guardan en este dispositivo y se incluyen en la copia de
+            seguridad. Si eliminas una categoría en uso, sus movimientos pasan a “Otros”.
+          </p>
+        </section>
 
         {/* Exportar a Excel */}
         <section className="export-card" aria-labelledby="export-title">
@@ -458,11 +653,52 @@ export function SettingsScreen({
         </section>
 
         <footer className="settings-footer">
-          <span>Ruta 1.3.0</span>
+          <span>Ruta 1.4.0</span>
           <span aria-hidden="true">·</span>
           <span>Hecho para tu día a día</span>
         </footer>
       </div>
+
+      {categorySheet ? (
+        <CategorySheet
+          key={categorySheet.key}
+          initialType={categorySheet.type}
+          initial={categorySheet.initial}
+          onSubmit={handleCategorySubmit}
+          onClose={() => setCategorySheet(null)}
+        />
+      ) : null}
+
+      {deleteTarget ? (
+        <ConfirmDialog
+          title="¿Eliminar esta categoría?"
+          icon={Trash2}
+          tone="danger"
+          confirmLabel="Eliminar categoría"
+          busy={deletingCategory}
+          onClose={() => setDeleteTarget(null)}
+          onConfirm={confirmDeleteCategory}
+          message={
+            <p>
+              {categoryUsage(deleteTarget.id) > 0 ? (
+                <>
+                  La categoría <strong>“{deleteTarget.label}”</strong> se usa en{' '}
+                  <strong>
+                    {formatNumber(categoryUsage(deleteTarget.id))}{' '}
+                    {pluralize(categoryUsage(deleteTarget.id), 'movimiento', 'movimientos')}
+                  </strong>
+                  ; se moverán a <strong>“Otros”</strong> y luego se eliminará la categoría.
+                </>
+              ) : (
+                <>
+                  La categoría <strong>“{deleteTarget.label}”</strong> se eliminará de tus
+                  categorías personalizadas.
+                </>
+              )}
+            </p>
+          }
+        />
+      ) : null}
     </div>
   )
 }

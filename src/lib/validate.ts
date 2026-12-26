@@ -1,5 +1,6 @@
 import type {
   BackupFile,
+  CustomCategory,
   ExpenseScope,
   IncomeSource,
   PaymentMethod,
@@ -7,7 +8,13 @@ import type {
   ThemeName,
   Transaction,
 } from '../types'
-import { CATEGORIES, canonicalCategoryId, isPaymentMethod } from './categories'
+import {
+  CATEGORIES,
+  canonicalCategoryId,
+  isCustomIconId,
+  isHexColor,
+  isPaymentMethod,
+} from './categories'
 import { isValidDateKey, todayKey } from './dates'
 
 export const THEME_NAMES: ThemeName[] = ['light', 'dark', 'pink']
@@ -21,6 +28,35 @@ export const DEFAULT_SETTINGS: Settings = {
   monthlyBudget: null,
   uberGoal: null,
   theme: 'light',
+  customCategories: [],
+}
+
+export const MAX_CUSTOM_CATEGORIES = 80
+
+/** Normaliza las categorías creadas por el usuario (nombre, tipo, ícono y color). */
+export function normalizeCustomCategories(raw: unknown): CustomCategory[] {
+  if (!Array.isArray(raw)) return []
+  const result: CustomCategory[] = []
+  const ids = new Set<string>()
+  const labels = new Set<string>()
+  for (const item of raw) {
+    if (!isRecord(item)) continue
+    if (item.type !== 'income' && item.type !== 'expense') continue
+    const label = typeof item.label === 'string' ? item.label.trim().slice(0, 24) : ''
+    if (!label) continue
+    const labelKey = `${item.type}:${label.toLocaleLowerCase('es-CO')}`
+    if (labels.has(labelKey)) continue
+    let id = typeof item.id === 'string' ? item.id.trim().slice(0, 80) : ''
+    if (!id) id = `custom_${newId()}`
+    else if (ids.has(id) || !id.startsWith('custom_')) continue
+    const icon = isCustomIconId(item.icon) ? item.icon : 'tag'
+    const color = isHexColor(item.color) ? item.color : '#64748B'
+    ids.add(id)
+    labels.add(labelKey)
+    result.push({ id, label, type: item.type, icon, color })
+    if (result.length >= MAX_CUSTOM_CATEGORIES) break
+  }
+  return result
 }
 
 export function newId(): string {
@@ -67,7 +103,8 @@ export function normalizeSettings(raw: unknown): Settings {
       ? Math.round(goalRaw)
       : null
   const theme: ThemeName = isThemeName(raw.theme) ? raw.theme : 'light'
-  return { userName, monthlyBudget, uberGoal, theme }
+  const customCategories = normalizeCustomCategories(raw.customCategories)
+  return { userName, monthlyBudget, uberGoal, theme, customCategories }
 }
 
 /**
@@ -77,6 +114,7 @@ export function normalizeSettings(raw: unknown): Settings {
 export function normalizeTransaction(
   raw: unknown,
   seenIds: Set<string> = new Set(),
+  customCategories: CustomCategory[] = [],
 ): Transaction | null {
   if (!isRecord(raw)) return null
   if (raw.type !== 'income' && raw.type !== 'expense') return null
@@ -91,12 +129,17 @@ export function normalizeTransaction(
     typeof raw.category === 'string' ? canonicalCategoryId(raw.category.trim()) : ''
   let category = ''
 
+  const custom = customCategories.find((c) => c.id === rawCategory && c.type === type)
+
   if (type === 'income') {
     // La categoría válida manda: define si el ingreso es de Uber o de otra fuente.
     const known = CATEGORIES.find((c) => c.id === rawCategory && c.type === 'income')
     if (known) {
       source = known.source
       category = known.id
+    } else if (custom) {
+      source = 'other'
+      category = custom.id
     } else {
       source = raw.source === 'uber' ? 'uber' : 'other'
       category = source === 'uber' ? 'uber_viajes' : 'otros_ingresos'
@@ -106,6 +149,9 @@ export function normalizeTransaction(
     if (known) {
       scope = known.scope
       category = known.id
+    } else if (custom) {
+      scope = raw.scope === 'work' ? 'work' : 'personal'
+      category = custom.id
     } else {
       scope = raw.scope === 'work' ? 'work' : 'personal'
       category = scope === 'work' ? 'otros_trabajo' : 'otros_personal'
@@ -143,7 +189,10 @@ export function normalizeTransaction(
   return tx
 }
 
-export function normalizeTransactions(rawList: unknown[]): {
+export function normalizeTransactions(
+  rawList: unknown[],
+  customCategories: CustomCategory[] = [],
+): {
   transactions: Transaction[]
   skipped: number
 } {
@@ -151,7 +200,7 @@ export function normalizeTransactions(rawList: unknown[]): {
   const transactions: Transaction[] = []
   let skipped = 0
   for (const item of rawList) {
-    const tx = normalizeTransaction(item, seen)
+    const tx = normalizeTransaction(item, seen, customCategories)
     if (tx) transactions.push(tx)
     else skipped += 1
   }
@@ -205,16 +254,16 @@ export function parseBackup(text: string): ParsedBackup {
     throw new Error('La copia de seguridad no contiene una lista de movimientos.')
   }
 
-  const { transactions, skipped } = normalizeTransactions(rawList)
+  const settings = normalizeSettings(rawSettings)
+  const { transactions, skipped } = normalizeTransactions(
+    rawList,
+    settings.customCategories,
+  )
   if (rawList.length > 0 && transactions.length === 0) {
     throw new Error('Ningún movimiento del archivo es válido. No se hicieron cambios.')
   }
 
-  return {
-    transactions,
-    settings: normalizeSettings(rawSettings),
-    skipped,
-  }
+  return { transactions, settings, skipped }
 }
 
 /** Para la fecha por defecto de un formulario nuevo. */

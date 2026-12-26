@@ -1,13 +1,19 @@
 import {
+  Baby,
   Banknote,
   Bike,
+  BookOpen,
+  Camera,
   BriefcaseBusiness,
   Bus,
+  Car,
+  Coffee,
   CircleDollarSign,
   CirclePlus,
   Cog,
   CreditCard,
   Droplets,
+  Dumbbell,
   Fuel,
   Gamepad2,
   Gift,
@@ -19,18 +25,30 @@ import {
   Lightbulb,
   Milestone,
   MoreHorizontal,
+  Music,
+  PawPrint,
+  PiggyBank,
+  Plane,
+  Scissors,
   Shirt,
   ShoppingBag,
   ShieldCheck,
+  ShoppingCart,
   Smartphone,
   Sparkles,
   SquareParking,
+  Star,
   Store,
   Users,
   Utensils,
+  Wallet,
+  Wrench,
+  Zap,
+  Tag,
   type LucideIcon,
 } from 'lucide-react'
 import type {
+  CustomCategory,
   ExpenseScope,
   IncomeSource,
   PaymentMethod,
@@ -288,6 +306,87 @@ export const CATEGORIES: CategoryDef[] = [
 
 const CATEGORY_MAP = new Map(CATEGORIES.map((c) => [c.id, c]))
 
+/** Paleta e íconos disponibles para las categorías personalizadas. */
+export const CUSTOM_COLOR_OPTIONS = [
+  '#E5484D',
+  '#EA580C',
+  '#EA8A1B',
+  '#B58900',
+  '#65A30D',
+  '#059669',
+  '#0D9488',
+  '#0891B2',
+  '#2563EB',
+  '#4C6FFF',
+  '#7C3AED',
+  '#9333EA',
+  '#C026D3',
+  '#DB2777',
+  '#78716C',
+  '#64748B',
+] as const
+
+export const CUSTOM_ICON_OPTIONS: { id: string; icon: LucideIcon }[] = [
+  { id: 'tag', icon: Tag },
+  { id: 'shopping-cart', icon: ShoppingCart },
+  { id: 'coffee', icon: Coffee },
+  { id: 'car', icon: Car },
+  { id: 'bike', icon: Bike },
+  { id: 'house', icon: House },
+  { id: 'heart', icon: HeartPulse },
+  { id: 'briefcase', icon: BriefcaseBusiness },
+  { id: 'piggy-bank', icon: PiggyBank },
+  { id: 'gift', icon: Gift },
+  { id: 'book', icon: BookOpen },
+  { id: 'music', icon: Music },
+  { id: 'paw', icon: PawPrint },
+  { id: 'plane', icon: Plane },
+  { id: 'wrench', icon: Wrench },
+  { id: 'baby', icon: Baby },
+  { id: 'dumbbell', icon: Dumbbell },
+  { id: 'gamepad', icon: Gamepad2 },
+  { id: 'shirt', icon: Shirt },
+  { id: 'smartphone', icon: Smartphone },
+  { id: 'star', icon: Star },
+  { id: 'zap', icon: Zap },
+  { id: 'utensils', icon: Utensils },
+  { id: 'bus', icon: Bus },
+  { id: 'wallet', icon: Wallet },
+  { id: 'banknote', icon: Banknote },
+  { id: 'scissors', icon: Scissors },
+  { id: 'camera', icon: Camera },
+]
+
+const CUSTOM_ICON_MAP = new Map(CUSTOM_ICON_OPTIONS.map((option) => [option.id, option.icon]))
+const DEFAULT_CUSTOM_ICON = Tag
+
+export function isCustomIconId(value: unknown): value is string {
+  return typeof value === 'string' && CUSTOM_ICON_MAP.has(value)
+}
+
+export function getCustomIcon(id: string | undefined): LucideIcon {
+  return (id && CUSTOM_ICON_MAP.get(id)) || DEFAULT_CUSTOM_ICON
+}
+
+export function isHexColor(value: unknown): value is string {
+  return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value)
+}
+
+/** Convierte las categorías del usuario en definiciones usables por la UI. */
+export function customCategoryDefs(custom: CustomCategory[] = []): CategoryDef[] {
+  return custom.map((category) => ({
+    id: category.id,
+    label: category.label,
+    type: category.type,
+    icon: getCustomIcon(category.icon),
+    color: category.color,
+  }))
+}
+
+export function getAllCategories(custom: CustomCategory[] = []): CategoryDef[] {
+  return [...CATEGORIES, ...customCategoryDefs(custom)]
+}
+
 /** IDs de versiones anteriores que se migran a las categorías generales. */
 export const LEGACY_CATEGORY_ALIASES: Record<string, string> = {
   uber_bonos: 'bonos',
@@ -336,8 +435,12 @@ export const FALLBACK_CATEGORIES: Record<
   },
 }
 
-export function getCategory(id: string): CategoryDef {
-  return CATEGORY_MAP.get(canonicalCategoryId(id)) ?? FALLBACK_CATEGORIES.personal
+export function getCategory(id: string, custom: CustomCategory[] = []): CategoryDef {
+  const canonical = canonicalCategoryId(id)
+  const builtin = CATEGORY_MAP.get(canonical)
+  if (builtin) return builtin
+  const customDef = customCategoryDefs(custom).find((c) => c.id === canonical)
+  return customDef ?? FALLBACK_CATEGORIES.personal
 }
 
 /**
@@ -349,12 +452,17 @@ export function categoriesFor(params: {
   type: TxType
   source?: IncomeSource
   scope?: ExpenseScope
+  custom?: CustomCategory[]
 }): CategoryDef[] {
+  const customDefs = customCategoryDefs(params.custom ?? []).filter(
+    (c) => c.type === params.type,
+  )
   if (params.type === 'income') {
-    return CATEGORIES.filter((c) => c.type === 'income')
+    return [...CATEGORIES.filter((c) => c.type === 'income'), ...customDefs]
   }
   const scope = params.scope ?? 'personal'
-  return CATEGORIES.filter((c) => c.type === 'expense' && c.scope === scope)
+  // Las categorías propias de gasto están disponibles en Personal y en Trabajo Uber.
+  return [...CATEGORIES.filter((c) => c.type === 'expense' && c.scope === scope), ...customDefs]
 }
 
 export function defaultCategoryId(params: {
@@ -368,15 +476,24 @@ export function defaultCategoryId(params: {
   return params.scope === 'work' ? 'gasolina' : 'alimentacion'
 }
 
-export function resolveCategoryForTransaction(tx: {
-  type: TxType
-  source?: IncomeSource
-  scope?: ExpenseScope
-  category?: string
-}): CategoryDef {
+export function resolveCategoryForTransaction(
+  tx: {
+    type: TxType
+    source?: IncomeSource
+    scope?: ExpenseScope
+    category?: string
+  },
+  custom: CustomCategory[] = [],
+): CategoryDef {
   const canonical = tx.category ? canonicalCategoryId(tx.category) : ''
-  const found = canonical ? CATEGORY_MAP.get(canonical) : undefined
-  if (found && found.type === tx.type) return found
+  if (canonical) {
+    const builtin = CATEGORY_MAP.get(canonical)
+    if (builtin && builtin.type === tx.type) return builtin
+    const customDef = customCategoryDefs(custom).find(
+      (c) => c.id === canonical && c.type === tx.type,
+    )
+    if (customDef) return customDef
+  }
   if (tx.type === 'income') {
     return tx.source === 'uber'
       ? FALLBACK_CATEGORIES.uber

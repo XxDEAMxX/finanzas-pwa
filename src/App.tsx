@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FileUp as FileUpIcon, Trash2 as TrashIcon, User, WifiOff } from 'lucide-react'
 import type {
+  CustomCategory,
   QuickAddKind,
   Settings,
   StorageInfo,
@@ -33,6 +34,7 @@ import {
 } from './lib/storage'
 import {
   DEFAULT_SETTINGS,
+  newId,
   parseBackup,
   type ParsedBackup,
 } from './lib/validate'
@@ -333,6 +335,67 @@ export default function App() {
     [commit],
   )
 
+  const handleAddCategory = useCallback(
+    async (input: Omit<CustomCategory, 'id'>): Promise<boolean> => {
+      const current = settingsRef.current
+      const category: CustomCategory = { ...input, id: `custom_${newId()}` }
+      const res = await commit(txsRef.current, {
+        ...current,
+        customCategories: [...current.customCategories, category],
+      })
+      if (res.idbOk || res.localOk) {
+        showToast(`Categoría “${category.label}” creada`)
+        return true
+      }
+      return false
+    },
+    [commit, showToast],
+  )
+
+  const handleUpdateCategory = useCallback(
+    async (category: CustomCategory): Promise<boolean> => {
+      const current = settingsRef.current
+      const res = await commit(txsRef.current, {
+        ...current,
+        customCategories: current.customCategories.map((c) =>
+          c.id === category.id ? category : c,
+        ),
+      })
+      if (res.idbOk || res.localOk) {
+        showToast(`Categoría “${category.label}” actualizada`)
+        return true
+      }
+      return false
+    },
+    [commit, showToast],
+  )
+
+  const handleDeleteCategory = useCallback(
+    async (categoryId: string): Promise<boolean> => {
+      const current = settingsRef.current
+      const category = current.customCategories.find((c) => c.id === categoryId)
+      if (!category) return false
+      const now = new Date().toISOString()
+      const nextTxs = txsRef.current.map((tx) => {
+        if (tx.category !== categoryId) return tx
+        if (tx.type === 'income') {
+          return { ...tx, category: 'otros_ingresos', source: 'other' as const, updatedAt: now }
+        }
+        return { ...tx, category: 'otros_personal', scope: 'personal' as const, updatedAt: now }
+      })
+      const res = await commit(nextTxs, {
+        ...current,
+        customCategories: current.customCategories.filter((c) => c.id !== categoryId),
+      })
+      if (res.idbOk || res.localOk) {
+        showToast(`Categoría “${category.label}” eliminada`)
+        return true
+      }
+      return false
+    },
+    [commit, showToast],
+  )
+
   const revokeExcelUrl = useCallback(() => {
     if (excelUrlRef.current) {
       URL.revokeObjectURL(excelUrlRef.current)
@@ -538,6 +601,7 @@ export default function App() {
           {tab === 'movements' ? (
             <Movements
               transactions={transactions}
+              customCategories={settings.customCategories}
               month={month}
               onMonthChange={setMonth}
               onOpenMonthPicker={openMonthPicker}
@@ -564,6 +628,9 @@ export default function App() {
               exporting={exporting}
               onSaveSettings={handleSaveSettings}
               onThemeChange={(theme) => handleThemeChange(theme)}
+              onAddCategory={handleAddCategory}
+              onUpdateCategory={handleUpdateCategory}
+              onDeleteCategory={handleDeleteCategory}
               onExportExcel={() => void handleExportExcel()}
               onExportBackup={() => void handleExportBackup()}
               onImportFile={(file) => void handleImportFile(file)}
@@ -584,6 +651,7 @@ export default function App() {
           key={txForm.formKey}
           initial={txForm.initial}
           seed={txForm.seed}
+          customCategories={settings.customCategories}
           onSave={(tx) => void handleSaveTx(tx)}
           onDelete={(tx) => void handleDelete(tx)}
           onClose={() => setTxForm(null)}

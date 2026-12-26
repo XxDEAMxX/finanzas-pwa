@@ -32,6 +32,7 @@ describe('normalizeSettings', () => {
       monthlyBudget: null,
       uberGoal: null,
       theme: 'light',
+      customCategories: [],
     })
   })
 
@@ -49,6 +50,23 @@ describe('normalizeSettings', () => {
     expect(normalizeSettings({ theme: 'light' }).theme).toBe('light')
     expect(normalizeSettings({ theme: 'neon' }).theme).toBe('light')
     expect(normalizeSettings({ theme: 123 }).theme).toBe('light')
+  })
+  it('normaliza categorías personalizadas: conserva válidas y descarta inválidas o duplicadas', () => {
+    const custom = normalizeSettings({
+      customCategories: [
+        { id: 'custom_mascotas', label: '  Mascotas  ', type: 'expense', icon: 'paw', color: '#7c3aed' },
+        { id: 'custom_freelance', label: 'Freelance', type: 'income', icon: 'no-existe', color: 'rojo' },
+        { id: 'custom_mascotas', label: 'Otra', type: 'expense', icon: 'tag', color: '#112233' },
+        { label: 'Mascotas', type: 'expense', icon: 'tag', color: '#112233' },
+        { label: '   ', type: 'expense', icon: 'tag', color: '#112233' },
+        { label: 'Mal tipo', type: 'otro', icon: 'tag', color: '#112233' },
+        'no-es-objeto',
+      ],
+    }).customCategories
+    expect(custom).toEqual([
+      { id: 'custom_mascotas', label: 'Mascotas', type: 'expense', icon: 'paw', color: '#7c3aed' },
+      { id: 'custom_freelance', label: 'Freelance', type: 'income', icon: 'tag', color: '#64748B' },
+    ])
   })
 })
 
@@ -148,7 +166,15 @@ describe('normalizeTransaction', () => {
 })
 
 describe('copias de seguridad', () => {
-  const settings = { userName: 'Juan', monthlyBudget: 1200000, uberGoal: 1000000, theme: 'pink' as const }
+  const settings = {
+    userName: 'Juan',
+    monthlyBudget: 1200000,
+    uberGoal: 1000000,
+    theme: 'pink' as const,
+    customCategories: [
+      { id: 'custom_mascotas', label: 'Mascotas', type: 'expense' as const, icon: 'paw', color: '#7C3AED' },
+    ],
+  }
 
   it('crea y lee una copia válida', () => {
     const backup = createBackupFile([baseTx], settings)
@@ -181,6 +207,22 @@ describe('copias de seguridad', () => {
     expect(parsed.transactions).toHaveLength(2)
     expect(parsed.skipped).toBe(2)
     expect(parsed.settings).toEqual(settings)
+  })
+
+  it('conserva categorías personalizadas y sus movimientos en la copia', () => {
+    const customTx = { ...baseTx, id: 'tx-custom', type: 'expense' as const, category: 'custom_mascotas', source: undefined, scope: 'personal' as const }
+    const backup = createBackupFile([baseTx, customTx], settings)
+    const parsed = parseBackup(JSON.stringify(backup))
+    expect(parsed.settings.customCategories).toHaveLength(1)
+    expect(parsed.transactions[1]).toMatchObject({ category: 'custom_mascotas', type: 'expense', scope: 'personal' })
+    expect(parsed.skipped).toBe(0)
+  })
+
+  it('sin la categoría personalizada en la copia, el movimiento cae en Otros', () => {
+    const customTx = { ...baseTx, id: 'tx-custom', type: 'expense', category: 'custom_mascotas', scope: 'work' }
+    const raw = { app: 'ruta', settings: { ...settings, customCategories: [] }, transactions: [customTx] }
+    const parsed = parseBackup(JSON.stringify(raw))
+    expect(parsed.transactions[0]).toMatchObject({ category: 'otros_trabajo', scope: 'work' })
   })
 
   it('permite una copia vacía explícita', () => {

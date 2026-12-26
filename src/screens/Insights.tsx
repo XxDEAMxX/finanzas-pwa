@@ -129,7 +129,8 @@ export function Insights({
   const previousMonth = addMonths(month, -1)
   const previous = summarizeMonth(transactions, previousMonth)
   const previousLabel = monthShortYear(previousMonth)
-  const expenseTotals = categoryTotals(monthTx, 'expense')
+  const customCategories = settings.customCategories ?? []
+  const expenseTotals = categoryTotals(monthTx, 'expense', customCategories)
   const expenseDonut = donutItems(expenseTotals, 6)
   const series = trendSeries(transactions, month, 6)
   const hasTrendData = series.some((m) => m.income > 0 || m.expenses > 0)

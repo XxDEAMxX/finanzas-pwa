@@ -1,4 +1,4 @@
-import type { Transaction } from '../types'
+import type { CustomCategory, Transaction } from '../types'
 import {
   domainLabel,
   getCategory,
@@ -17,10 +17,15 @@ interface TxRowProps {
   /** Oculta la fecha y el método (lista compacta de últimos movimientos). */
   compact?: boolean
   showChevron?: boolean
+  customCategories?: CustomCategory[]
 }
 
-function describeTx(tx: Transaction, compact = false): { title: string; meta: string } {
-  const category = resolveCategoryForTransaction(tx)
+function describeTx(
+  tx: Transaction,
+  customCategories: CustomCategory[] = [],
+  compact = false,
+): { title: string; meta: string } {
+  const category = resolveCategoryForTransaction(tx, customCategories)
   const title = tx.description.trim() || category.label
   const parts: string[] = []
   const hasDescription = tx.description.trim().length > 0
@@ -52,10 +57,11 @@ export function TxRow({
   showDate = false,
   compact = false,
   showChevron = false,
+  customCategories = [],
 }: TxRowProps) {
-  const category = getCategory(tx.category)
+  const category = getCategory(tx.category, customCategories)
   const Icon = category.icon
-  const described = describeTx(tx, compact)
+  const described = describeTx(tx, customCategories, compact)
   const meta = showDate && !compact
     ? `${described.meta} · ${dateShortNoWeekday(tx.date)}`
     : described.meta

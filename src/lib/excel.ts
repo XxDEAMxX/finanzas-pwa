@@ -1,4 +1,4 @@
-import type { Settings, Transaction } from '../types'
+import type { CustomCategory, Settings, Transaction } from '../types'
 import {
   categoryMonthRows,
   categoryTotals,
@@ -9,7 +9,6 @@ import {
 } from './calc'
 import {
   domainLabel,
-  getCategory,
   paymentLabel,
   resolveCategoryForTransaction,
 } from './categories'
@@ -210,7 +209,12 @@ function subtitleText(settings: Settings, count: number): string {
 // ─────────────────────────────────────────────────────────────────────
 // Hoja 1 · Resumen
 // ─────────────────────────────────────────────────────────────────────
-function buildResumen(wb: any, transactions: Transaction[], settings: Settings) {
+function buildResumen(
+  wb: any,
+  transactions: Transaction[],
+  settings: Settings,
+  customCategories: CustomCategory[],
+) {
   const ws = wb.addWorksheet('Resumen', {
     views: [{ showGridLines: false }],
     pageSetup: { orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
@@ -303,7 +307,7 @@ function buildResumen(wb: any, transactions: Transaction[], settings: Settings) 
   })
 
   r += 1
-  const expenseTotals = categoryTotals(transactions, 'expense')
+  const expenseTotals = categoryTotals(transactions, 'expense', customCategories)
   sectionTitle(ws, r, `Gastos por categoría · todos los meses (${formatNumber(expenseTotals.length)} categorías)`, 5)
   r += 1
   headerRow(ws, r, ['Categoría', 'Ámbito', 'Total (COP)', '% del gasto', 'Movimientos'])
@@ -331,7 +335,7 @@ function buildResumen(wb: any, transactions: Transaction[], settings: Settings) 
   }
 
   r += 1
-  const incomeTotals = categoryTotals(transactions, 'income')
+  const incomeTotals = categoryTotals(transactions, 'income', customCategories)
   sectionTitle(ws, r, `Ingresos por categoría · todos los meses (${formatNumber(incomeTotals.length)} categorías)`, 5)
   r += 1
   headerRow(ws, r, ['Categoría', 'Origen', 'Total (COP)', '% del ingreso', 'Movimientos'])
@@ -360,7 +364,7 @@ function buildResumen(wb: any, transactions: Transaction[], settings: Settings) 
 // ─────────────────────────────────────────────────────────────────────
 // Hoja 2 · Movimientos
 // ─────────────────────────────────────────────────────────────────────
-function buildMovimientos(wb: any, transactions: Transaction[]) {
+function buildMovimientos(wb: any, transactions: Transaction[], customCategories: CustomCategory[]) {
   const ws = wb.addWorksheet('Movimientos', {
     views: [{ state: 'frozen', ySplit: 4, showGridLines: false }],
     pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
@@ -405,7 +409,7 @@ function buildMovimientos(wb: any, transactions: Transaction[]) {
   sorted.forEach((tx, idx) => {
     const r = startRow + idx
     const fill = rowFill(idx)
-    const category = resolveCategoryForTransaction(tx)
+    const category = resolveCategoryForTransaction(tx, customCategories)
     const isIncome = tx.type === 'income'
     paintRange(ws, r, 1, 9, fill)
     dataCell(ws, r, 1, excelDate(tx.date), { numFmt: DATE_FMT, align: 'center', fill })
@@ -453,7 +457,7 @@ function buildMovimientos(wb: any, transactions: Transaction[]) {
 // ─────────────────────────────────────────────────────────────────────
 // Hoja 3 · Uber
 // ─────────────────────────────────────────────────────────────────────
-function buildUber(wb: any, transactions: Transaction[]) {
+function buildUber(wb: any, transactions: Transaction[], customCategories: CustomCategory[]) {
   const ws = wb.addWorksheet('Uber', {
     views: [{ showGridLines: false }],
     pageSetup: { orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
@@ -541,7 +545,7 @@ function buildUber(wb: any, transactions: Transaction[]) {
     const tableStart = r
     uberIncomeTxs.forEach((tx, idx) => {
       const fill = rowFill(idx)
-      const cat = getCategory(tx.category)
+      const cat = resolveCategoryForTransaction(tx, customCategories)
       paintRange(ws, r, 1, 5, fill)
       dataCell(ws, r, 1, excelDate(tx.date), { numFmt: DATE_FMT, align: 'center', fill })
       dataCell(ws, r, 2, cat.label, { fill })
@@ -575,7 +579,7 @@ function buildUber(wb: any, transactions: Transaction[]) {
     const tableStart = r
     workExpenseTxs.forEach((tx, idx) => {
       const fill = rowFill(idx)
-      const cat = getCategory(tx.category)
+      const cat = resolveCategoryForTransaction(tx, customCategories)
       paintRange(ws, r, 1, 5, fill)
       dataCell(ws, r, 1, excelDate(tx.date), { numFmt: DATE_FMT, align: 'center', fill })
       dataCell(ws, r, 2, cat.label, { fill })
@@ -699,7 +703,7 @@ function buildMensual(wb: any, transactions: Transaction[]) {
 // ─────────────────────────────────────────────────────────────────────
 // Hoja 5 · Categorías
 // ─────────────────────────────────────────────────────────────────────
-function buildCategorias(wb: any, transactions: Transaction[]) {
+function buildCategorias(wb: any, transactions: Transaction[], customCategories: CustomCategory[]) {
   const ws = wb.addWorksheet('Categorías', {
     views: [{ state: 'frozen', ySplit: 4, showGridLines: false }],
     pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
@@ -729,7 +733,7 @@ function buildCategorias(wb: any, transactions: Transaction[]) {
     'Total (COP)',
     '% del tipo en el mes',
   ])
-  const rows = categoryMonthRows(transactions)
+  const rows = categoryMonthRows(transactions, customCategories)
   let r = 5
   if (rows.length === 0) {
     emptyMessage(ws, r, 7, 'Sin movimientos registrados.')
@@ -779,11 +783,12 @@ export function buildWorkbook(
   workbook.keywords = 'finanzas personales, uber, ingresos, gastos, contabilidad'
   workbook.calcProperties.fullCalcOnLoad = true
 
-  buildResumen(workbook, transactions, settings)
-  buildMovimientos(workbook, transactions)
-  buildUber(workbook, transactions)
+  const custom = settings.customCategories ?? []
+  buildResumen(workbook, transactions, settings, custom)
+  buildMovimientos(workbook, transactions, custom)
+  buildUber(workbook, transactions, custom)
   buildMensual(workbook, transactions)
-  buildCategorias(workbook, transactions)
+  buildCategorias(workbook, transactions, custom)
 }
 
 export function excelFilename(date: Date = new Date()): string {

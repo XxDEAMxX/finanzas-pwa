@@ -1,4 +1,4 @@
-import type { Transaction } from '../types'
+import type { CustomCategory, Transaction } from '../types'
 import {
   resolveCategoryForTransaction,
   type CategoryDef,
@@ -119,13 +119,14 @@ export function trendSeries(
 export function categoryTotals(
   transactions: Transaction[],
   type: 'income' | 'expense',
+  customCategories: CustomCategory[] = [],
 ): CategoryTotal[] {
   const filtered = transactions.filter((t) => t.type === type)
   const total = filtered.reduce((sum, t) => sum + t.amount, 0)
   const map = new Map<string, { category: CategoryDef; total: number; count: number }>()
 
   for (const tx of filtered) {
-    const category = resolveCategoryForTransaction(tx)
+    const category = resolveCategoryForTransaction(tx, customCategories)
     const key = category.id
     const current = map.get(key)
     if (current) {
@@ -228,13 +229,16 @@ export interface CategoryMonthRow {
   pct: number
 }
 
-export function categoryMonthRows(transactions: Transaction[]): CategoryMonthRow[] {
+export function categoryMonthRows(
+  transactions: Transaction[],
+  customCategories: CustomCategory[] = [],
+): CategoryMonthRow[] {
   const months = allMonthsWithData(transactions)
   const rows: CategoryMonthRow[] = []
   for (const month of months) {
     const txMonth = getMonthTransactions(transactions, month)
     for (const type of ['expense', 'income'] as const) {
-      const totals = categoryTotals(txMonth, type)
+      const totals = categoryTotals(txMonth, type, customCategories)
       for (const t of totals) {
         const domain =
           type === 'income'

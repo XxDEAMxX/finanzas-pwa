@@ -3,7 +3,7 @@ import ExcelJS from 'exceljs'
 import type { Settings, Transaction } from '../../types'
 import { EXCEL_SHEETS, buildWorkbook, excelFilename, XLSX_MIME } from '../excel'
 
-const SETTINGS: Settings = { userName: 'Juan Pérez', monthlyBudget: 1200000, uberGoal: 1000000, theme: 'light' }
+const SETTINGS: Settings = { userName: 'Juan Pérez', monthlyBudget: 1200000, uberGoal: 1000000, theme: 'light', customCategories: [] }
 
 const TXS: Transaction[] = [
   {

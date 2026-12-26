@@ -87,8 +87,12 @@ function readBackup(): { transactions: Transaction[]; settings: Settings } | nul
     if (!raw) return null
     const parsed = JSON.parse(raw) as Partial<LocalBackup> | null
     if (!parsed || !Array.isArray(parsed.transactions)) return null
-    const { transactions } = normalizeTransactions(parsed.transactions)
-    return { transactions, settings: normalizeSettings(parsed.settings) }
+    const settings = normalizeSettings(parsed.settings)
+    const { transactions } = normalizeTransactions(
+      parsed.transactions,
+      settings.customCategories,
+    )
+    return { transactions, settings }
   } catch {
     return null
   }
@@ -134,20 +138,20 @@ async function writeIdb(transactions: Transaction[]): Promise<void> {
  */
 export async function loadSnapshot(): Promise<LoadResult> {
   const rawSettings = readSettingsRaw()
+  const backup = readBackup()
+  const backupSettings = backup?.settings ?? null
+  const settings = rawSettings ?? backupSettings ?? { ...DEFAULT_SETTINGS, customCategories: [] }
+
   let idbTxs: Transaction[] | null = null
   let idbOk = false
   try {
     const db = await getDB()
     const raw = (await db.getAll(STORE)) as unknown[]
-    idbTxs = normalizeTransactions(raw).transactions
+    idbTxs = normalizeTransactions(raw, settings.customCategories).transactions
     idbOk = true
   } catch (error) {
     console.warn('IndexedDB no disponible; se usará la copia local.', error)
   }
-
-  const backup = readBackup()
-  const backupSettings = backup?.settings ?? null
-  const settings = rawSettings ?? backupSettings ?? { ...DEFAULT_SETTINGS }
 
   if (idbOk && idbTxs && (idbTxs.length > 0 || !backup || backup.transactions.length === 0)) {
     // IndexedDB manda; refrescamos el espejo local.

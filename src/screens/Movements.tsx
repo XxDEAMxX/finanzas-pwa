@@ -7,15 +7,15 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import type { Transaction } from '../types'
+import type { CustomCategory, Transaction } from '../types'
 import {
   getMonthTransactions,
   sortTransactionsDesc,
 } from '../lib/calc'
 import {
   domainLabel,
-  getCategory,
   paymentLabel,
+  resolveCategoryForTransaction,
 } from '../lib/categories'
 import {
   currentMonthKey,
@@ -31,6 +31,7 @@ type Filter = 'all' | 'income' | 'expense'
 
 interface MovementsProps {
   transactions: Transaction[]
+  customCategories: CustomCategory[]
   month: string
   onMonthChange: (month: string) => void
   onOpenMonthPicker: () => void
@@ -45,6 +46,7 @@ interface DateGroup {
 
 export function Movements({
   transactions,
+  customCategories,
   month,
   onMonthChange,
   onOpenMonthPicker,
@@ -70,7 +72,7 @@ export function Movements({
     return monthTx.filter((tx) => {
       if (filter !== 'all' && tx.type !== filter) return false
       if (!q) return true
-      const category = getCategory(tx.category)
+      const category = resolveCategoryForTransaction(tx, customCategories)
       const haystack = normalizeText(
         [
           category.label,
@@ -84,7 +86,7 @@ export function Movements({
       if (digits && String(tx.amount).includes(digits)) return true
       return false
     })
-  }, [monthTx, filter, query])
+  }, [monthTx, filter, query, customCategories])
 
   const sorted = useMemo(() => sortTransactionsDesc(filtered), [filtered])
 
@@ -269,7 +271,13 @@ export function Movements({
                     </div>
                     <div className="tx-list">
                       {group.items.map((tx) => (
-                        <TxRow key={tx.id} tx={tx} onClick={onEdit} showChevron />
+                        <TxRow
+                          key={tx.id}
+                          tx={tx}
+                          onClick={onEdit}
+                          showChevron
+                          customCategories={customCategories}
+                        />
                       ))}
                     </div>
                   </section>

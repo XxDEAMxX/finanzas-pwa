@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react'
 import type {
+  CustomCategory,
   ExpenseScope,
   PaymentMethod,
   Transaction,
@@ -39,6 +40,7 @@ import { Sheet } from './Sheet'
 interface TransactionSheetProps {
   initial?: Transaction
   seed?: TxFormSeed
+  customCategories: CustomCategory[]
   onSave: (tx: Transaction) => void
   onDelete?: (tx: Transaction) => void
   onClose: () => void
@@ -52,6 +54,7 @@ function paymentFor(type: TxType, isUber: boolean): PaymentMethod {
 export function TransactionSheet({
   initial,
   seed,
+  customCategories,
   onSave,
   onDelete,
   onClose,
@@ -62,7 +65,7 @@ export function TransactionSheet({
 
   const initialValues = useMemo(() => {
     if (initial) {
-      const cat = resolveCategoryForTransaction(initial)
+      const cat = resolveCategoryForTransaction(initial, customCategories)
       return {
         type: initial.type,
         scope: initial.scope ?? 'personal',
@@ -75,7 +78,7 @@ export function TransactionSheet({
     }
     const type: TxType = seed?.type ?? 'expense'
     const scope: ExpenseScope = seed?.scope ?? 'personal'
-    const allowed = categoriesFor({ type, scope })
+    const allowed = categoriesFor({ type, scope, custom: customCategories })
     const category =
       seed?.category && allowed.some((c) => c.id === seed.category)
         ? seed.category
@@ -90,7 +93,7 @@ export function TransactionSheet({
       paymentMethod:
         seed?.paymentMethod ?? paymentFor(type, category === 'uber_viajes'),
     }
-  }, [initial, seed])
+  }, [initial, seed, customCategories])
 
   const [type, setType] = useState<TxType>(initialValues.type)
   const [scope, setScope] = useState<ExpenseScope>(initialValues.scope)
@@ -104,7 +107,10 @@ export function TransactionSheet({
   const [error, setError] = useState<string | null>(null)
   const [invalidField, setInvalidField] = useState<string | null>(null)
 
-  const categories = useMemo(() => categoriesFor({ type, scope }), [type, scope])
+  const categories = useMemo(
+    () => categoriesFor({ type, scope, custom: customCategories }),
+    [type, scope, customCategories],
+  )
   const isUber = type === 'income' && category === 'uber_viajes'
   const editing = Boolean(initial)
 
@@ -150,7 +156,7 @@ export function TransactionSheet({
       return
     }
 
-    const allowed = categoriesFor({ type, scope })
+    const allowed = categoriesFor({ type, scope, custom: customCategories })
     const finalCategory = allowed.some((c) => c.id === category)
       ? category
       : defaultCategoryId({ type, scope })

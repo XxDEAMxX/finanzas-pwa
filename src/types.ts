@@ -28,6 +28,16 @@ export interface Transaction {
   updatedAt: string
 }
 
+export interface CustomCategory {
+  id: string
+  label: string
+  type: TxType
+  /** Clave del ícono elegido en CUSTOM_ICON_OPTIONS. */
+  icon: string
+  /** Color hexadecimal #RRGGBB. */
+  color: string
+}
+
 export interface Settings {
   userName: string
   /** Presupuesto mensual de gastos totales. null = sin presupuesto. */
@@ -36,6 +46,8 @@ export interface Settings {
   uberGoal: number | null
   /** Tema visual de la app. */
   theme: ThemeName
+  /** Categorías creadas por el usuario (las de por defecto no se incluyen aquí). */
+  customCategories: CustomCategory[]
 }
 
 export interface BackupFile {
