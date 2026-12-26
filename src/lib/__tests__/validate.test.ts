@@ -3,6 +3,8 @@ import {
   DEFAULT_SETTINGS,
   createBackupFile,
   newId,
+  normalizeAccountAdjustments,
+  normalizeAccountTransfers,
   normalizeSettings,
   normalizeTransaction,
   normalizeTransactions,
@@ -37,6 +39,8 @@ describe('normalizeSettings', () => {
       exchangeRates: { usdCop: 4000, cadCop: 2900 },
       exchangeRatesUpdatedAt: null,
       exchangeRatesSource: null,
+      accountTransfers: [],
+      accountAdjustments: [],
     })
   })
 
@@ -125,6 +129,47 @@ describe('monedas y tasas', () => {
     const unknown = normalizeTransaction({ ...baseTx, currency: 'EUR' })
     expect(unknown).toMatchObject({ currency: 'COP' })
     expect(normalizeTransaction({ ...baseTx, currency: 'USD', amount: 0.001 })).toBeNull()
+  })
+})
+
+describe('cuentas y transferencias', () => {
+  it('normaliza transferencias entre cuentas y descarta inválidas', () => {
+    const transfers = normalizeAccountTransfers([
+      { id: 'tr_1', fromAccountId: 'cash', toAccountId: 'nu', amount: 50000.4, currency: 'COP', date: '2026-12-03', note: '  Paso a Nu  ' },
+      { id: 'tr_2', fromAccountId: 'nu', toAccountId: 'nu', amount: 100, currency: 'COP', date: '2026-12-03' },
+      { id: 'tr_3', fromAccountId: 'cash', toAccountId: 'inventada', amount: 100, currency: 'COP', date: '2026-12-03' },
+      { id: 'tr_4', fromAccountId: 'cash', toAccountId: 'nu', amount: 0, currency: 'COP', date: '2026-12-03' },
+      { id: 'tr_5', fromAccountId: 'cash', toAccountId: 'nu', amount: 10, currency: 'EUR', date: '2026-12-03' },
+      { id: 'tr_6', fromAccountId: 'cash', toAccountId: 'nu', amount: 10, currency: 'COP', date: '2026-02-31' },
+      { id: 'mal', fromAccountId: 'cash', toAccountId: 'nu', amount: 10, currency: 'COP', date: '2026-12-03' },
+    ])
+    expect(transfers).toHaveLength(1)
+    expect(transfers[0]).toMatchObject({
+      id: 'tr_1',
+      fromAccountId: 'cash',
+      toAccountId: 'nu',
+      amount: 50000,
+      currency: 'COP',
+      note: 'Paso a Nu',
+    })
+  })
+
+  it('normaliza ajustes de saldo positivos y negativos', () => {
+    const adjustments = normalizeAccountAdjustments([
+      { id: 'adj_1', accountId: 'cash', amount: 200000, currency: 'COP', date: '2026-12-01', note: 'Saldo inicial' },
+      { id: 'adj_2', accountId: 'nu', amount: -1500.5, currency: 'USD', date: '2026-12-02' },
+      { id: 'adj_3', accountId: 'nu', amount: 0, currency: 'COP', date: '2026-12-02' },
+      { id: 'adj_4', accountId: 'inventada', amount: 10, currency: 'COP', date: '2026-12-02' },
+      { id: 'adj_5', accountId: 'nu', amount: 10, currency: 'COP', date: '2026-02-31' },
+    ])
+    expect(adjustments).toHaveLength(2)
+    expect(adjustments[0]).toMatchObject({ id: 'adj_1', accountId: 'cash', amount: 200000, currency: 'COP' })
+    expect(adjustments[1]).toMatchObject({ id: 'adj_2', accountId: 'nu', amount: -1500.5, currency: 'USD' })
+  })
+
+  it('acepta Nu como método de pago/cuenta', () => {
+    const tx = normalizeTransaction({ ...baseTx, paymentMethod: 'nu' })
+    expect(tx).toMatchObject({ paymentMethod: 'nu' })
   })
 })
 
@@ -235,6 +280,12 @@ describe('copias de seguridad', () => {
     exchangeRates: { usdCop: 4100, cadCop: 3000 },
     exchangeRatesUpdatedAt: '2026-12-26T12:00:00.000Z',
     exchangeRatesSource: 'open.er-api.com',
+    accountTransfers: [
+      { id: 'tr_1', fromAccountId: 'cash' as const, toAccountId: 'nu' as const, amount: 50000, currency: 'COP' as const, date: '2026-12-03', note: 'Paso a Nu', createdAt: '2026-12-03T12:00:00.000Z' },
+    ],
+    accountAdjustments: [
+      { id: 'adj_1', accountId: 'cash' as const, amount: 200000, currency: 'COP' as const, date: '2026-12-01', note: 'Saldo inicial', createdAt: '2026-12-01T12:00:00.000Z' },
+    ],
   }
 
   it('crea y lee una copia válida', () => {

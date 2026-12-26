@@ -20,6 +20,7 @@ import {
   toCop,
   txCurrency,
 } from './currencies'
+import { ACCOUNTS, accountBalances, accountName, accountTotals } from './accounts'
 import { formatDateTime, monthShortYear, toDateKey } from './dates'
 import { formatNumber } from './format'
 
@@ -221,7 +222,7 @@ function subtitleText(settings: Settings, count: number): string {
   const movements = `${formatNumber(count)} ${count === 1 ? 'movimiento' : 'movimientos'}`
   const rates = settings.exchangeRates
   const rateNote = `1 USD = ${formatCurrency(rates.usdCop, 'COP')} · 1 CAD = ${formatCurrency(rates.cadCop, 'COP')}`
-  return `${who}Generado el ${now} · ${movements} · 6 hojas: Resumen, Movimientos, Uber, Mensual, Categorías y Monedas · Resumen convertido a COP (${rateNote})`
+  return `${who}Generado el ${now} · ${movements} · 7 hojas: Resumen, Movimientos, Uber, Mensual, Categorías, Monedas y Cuentas · Resumen convertido a COP (${rateNote})`
 }
 
 /** Convierte los movimientos a COP para los reportes agregados. */
@@ -921,6 +922,182 @@ function buildMonedas(wb: any, transactions: Transaction[], settings: Settings) 
   ws.getCell(r, 5).alignment = { vertical: 'middle', horizontal: 'right' }
 }
 
+// ─────────────────────────────────────────────────────────────────────
+// Hoja 7 · Cuentas
+// ─────────────────────────────────────────────────────────────────────
+function buildCuentas(wb: any, transactions: Transaction[], settings: Settings) {
+  const ws = wb.addWorksheet('Cuentas', {
+    views: [{ showGridLines: false }],
+    pageSetup: { orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+  })
+  ws.properties.tabColor = { argb: C.amber }
+  ws.columns = [
+    { width: 26 },
+    { width: 14 },
+    { width: 12 },
+    { width: 18 },
+    { width: 18 },
+    { width: 30 },
+    { width: 18 },
+  ]
+  titleBlock(
+    ws,
+    'Cuentas y transferencias',
+    'Saldos en efectivo y en cuentas (Nu, Nequi, Daviplata, Banco y Otro), transferencias y ajustes · Total general convertido a COP',
+    7,
+  )
+
+  const rates = settings.exchangeRates
+  const balances = accountBalances(
+    transactions,
+    settings.accountTransfers,
+    settings.accountAdjustments,
+  )
+  const totals = accountTotals(balances, 'COP', rates)
+  let r = 5
+
+  sectionTitle(ws, r, 'Saldos por cuenta', 7)
+  r += 1
+  headerRow(ws, r, ['Cuenta', 'Tipo', 'Moneda', 'Saldo', 'Equivalente en COP'])
+  ws.mergeCells(r, 5, r, 7)
+  r += 1
+  let idx = 0
+  for (const account of ACCOUNTS) {
+    const nonzero = CURRENCY_CODES.filter((code) => balances[account.id][code] !== 0)
+    const codes = nonzero.length > 0 ? nonzero : (['COP'] as CurrencyCode[])
+    for (const code of codes) {
+      const fill = rowFill(idx++)
+      paintRange(ws, r, 1, 7, fill)
+      dataCell(ws, r, 1, account.name, { bold: true, fill })
+      dataCell(ws, r, 2, account.kind === 'cash' ? 'Físico' : 'Cuenta', { fill, color: C.muted })
+      dataCell(ws, r, 3, code, { align: 'center', fill })
+      dataCell(ws, r, 4, balances[account.id][code], {
+        numFmt: moneyFmt(code),
+        align: 'right',
+        bold: true,
+        fill,
+      })
+      ws.mergeCells(r, 5, r, 7)
+      dataCell(ws, r, 5, toCop(balances[account.id][code], code, rates), {
+        numFmt: MONEY_FMT,
+        align: 'right',
+        fill,
+        color: C.muted,
+      })
+      r += 1
+    }
+  }
+
+  const totalRows: [string, number][] = [
+    ['TOTAL EN FÍSICO (COP)', totals.cashDisplay],
+    ['TOTAL EN CUENTAS (COP)', totals.accountsDisplay],
+    ['TOTAL GENERAL (COP)', totals.totalDisplay],
+  ]
+  for (const [label, value] of totalRows) {
+    styleTotalRow(ws, r, 7)
+    totalLabelCell(ws, r, label, 1, 4)
+    ws.mergeCells(r, 5, r, 7)
+    totalValueCell(ws, r, 5, value, MONEY_FMT)
+    ws.getCell(r, 5).alignment = { vertical: 'middle', horizontal: 'right' }
+    r += 1
+  }
+
+  r += 1
+  sectionTitle(
+    ws,
+    r,
+    `Transferencias entre cuentas · ${formatNumber(settings.accountTransfers.length)} ${
+      settings.accountTransfers.length === 1 ? 'registro' : 'registros'
+    }`,
+    7,
+  )
+  r += 1
+  headerRow(ws, r, ['Fecha', 'Desde', 'Hacia', 'Moneda', 'Monto', 'Nota', 'Registrado'])
+  r += 1
+  if (settings.accountTransfers.length === 0) {
+    emptyMessage(ws, r, 7, 'Sin transferencias registradas.')
+    r += 1
+  } else {
+    const sorted = [...settings.accountTransfers].sort((a, b) => {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1
+      return a.createdAt < b.createdAt ? 1 : -1
+    })
+    sorted.forEach((transfer, i) => {
+      const fill = rowFill(i)
+      paintRange(ws, r, 1, 7, fill)
+      dataCell(ws, r, 1, excelDate(transfer.date), { numFmt: DATE_FMT, align: 'center', fill })
+      dataCell(ws, r, 2, accountName(transfer.fromAccountId), { fill })
+      dataCell(ws, r, 3, accountName(transfer.toAccountId), { fill })
+      dataCell(ws, r, 4, transfer.currency, { align: 'center', fill })
+      dataCell(ws, r, 5, transfer.amount, {
+        numFmt: moneyFmt(transfer.currency),
+        align: 'right',
+        bold: true,
+        fill,
+      })
+      dataCell(ws, r, 6, cleanText(transfer.note) || '—', {
+        fill,
+        color: transfer.note ? C.ink : C.muted,
+      })
+      dataCell(ws, r, 7, formatDateTime(transfer.createdAt), {
+        align: 'center',
+        fill,
+        color: C.muted,
+        size: 9.5,
+      })
+      r += 1
+    })
+  }
+
+  r += 1
+  sectionTitle(
+    ws,
+    r,
+    `Ajustes de saldo · ${formatNumber(settings.accountAdjustments.length)} ${
+      settings.accountAdjustments.length === 1 ? 'registro' : 'registros'
+    }`,
+    7,
+  )
+  r += 1
+  headerRow(ws, r, ['Fecha', 'Cuenta', 'Moneda', 'Monto', 'Nota', 'Registrado'])
+  ws.mergeCells(r, 6, r, 7)
+  r += 1
+  if (settings.accountAdjustments.length === 0) {
+    emptyMessage(ws, r, 7, 'Sin ajustes de saldo registrados.')
+  } else {
+    const sorted = [...settings.accountAdjustments].sort((a, b) => {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1
+      return a.createdAt < b.createdAt ? 1 : -1
+    })
+    sorted.forEach((adjustment, i) => {
+      const fill = rowFill(i)
+      paintRange(ws, r, 1, 7, fill)
+      dataCell(ws, r, 1, excelDate(adjustment.date), { numFmt: DATE_FMT, align: 'center', fill })
+      dataCell(ws, r, 2, accountName(adjustment.accountId), { fill })
+      dataCell(ws, r, 3, adjustment.currency, { align: 'center', fill })
+      dataCell(ws, r, 4, adjustment.amount, {
+        numFmt: moneyFmt(adjustment.currency),
+        align: 'right',
+        bold: true,
+        fill,
+        color: adjustment.amount < 0 ? C.expense : C.income,
+      })
+      dataCell(ws, r, 5, cleanText(adjustment.note) || '—', {
+        fill,
+        color: adjustment.note ? C.ink : C.muted,
+      })
+      ws.mergeCells(r, 6, r, 7)
+      dataCell(ws, r, 6, formatDateTime(adjustment.createdAt), {
+        align: 'center',
+        fill,
+        color: C.muted,
+        size: 9.5,
+      })
+      r += 1
+    })
+  }
+}
+
 export function buildWorkbook(
   workbook: any,
   transactions: Transaction[],
@@ -931,7 +1108,7 @@ export function buildWorkbook(
   workbook.created = new Date()
   workbook.modified = new Date()
   workbook.title = 'Reporte financiero Ruta'
-  workbook.subject = 'Ingresos, gastos, rendimiento Uber y monedas'
+  workbook.subject = 'Ingresos, gastos, rendimiento Uber, monedas y cuentas'
   workbook.description =
     'Reporte generado localmente por Ruta. Movimientos en su moneda original; resúmenes convertidos a COP.'
   workbook.keywords = 'finanzas personales, uber, ingresos, gastos, contabilidad'
@@ -945,6 +1122,7 @@ export function buildWorkbook(
   buildMensual(workbook, copTransactions)
   buildCategorias(workbook, copTransactions, custom)
   buildMonedas(workbook, transactions, settings)
+  buildCuentas(workbook, transactions, settings)
 }
 
 export function excelFilename(date: Date = new Date()): string {
@@ -956,7 +1134,7 @@ export interface ExcelFile {
   filename: string
 }
 
-/** Genera el archivo .xlsx real (6 hojas con estilos y filtros). */
+/** Genera el archivo .xlsx real (7 hojas con estilos y filtros). */
 export async function createExcelFile(
   transactions: Transaction[],
   settings: Settings,
@@ -979,4 +1157,5 @@ export const EXCEL_SHEETS = [
   'Mensual',
   'Categorías',
   'Monedas',
+  'Cuentas',
 ] as const

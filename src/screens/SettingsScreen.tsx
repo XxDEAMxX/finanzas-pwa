@@ -56,7 +56,7 @@ interface SettingsScreenProps {
   onClearAll: () => void
 }
 
-const EXCEL_SHEETS = ['Resumen', 'Movimientos', 'Uber', 'Mensual', 'Categorías', 'Monedas']
+const EXCEL_SHEETS = ['Resumen', 'Movimientos', 'Uber', 'Mensual', 'Categorías', 'Monedas', 'Cuentas']
 
 const THEME_OPTIONS: { id: ThemeName; label: string }[] = [
   { id: 'light', label: 'Claro' },
@@ -119,6 +119,8 @@ export function SettingsScreen({
     exchangeRates: settings.exchangeRates,
     exchangeRatesUpdatedAt: settings.exchangeRatesUpdatedAt,
     exchangeRatesSource: settings.exchangeRatesSource,
+    accountTransfers: settings.accountTransfers,
+    accountAdjustments: settings.accountAdjustments,
   }
   const dirty =
     normalized.userName !== settings.userName ||
@@ -461,7 +463,7 @@ export function SettingsScreen({
             <div>
               <h2 id="export-title">Exporta todo a Excel</h2>
               <p>
-                Descarga un archivo .xlsx real, con estilos, filtros y seis hojas listas para
+                Descarga un archivo .xlsx real, con estilos, filtros y siete hojas listas para
                 revisar o compartir con tu contador.
               </p>
             </div>
@@ -675,7 +677,7 @@ export function SettingsScreen({
         </section>
 
         <footer className="settings-footer">
-          <span>Ruta 1.8.0</span>
+          <span>Ruta 1.9.0</span>
           <span aria-hidden="true">·</span>
           <span>Hecho para tu día a día</span>
         </footer>

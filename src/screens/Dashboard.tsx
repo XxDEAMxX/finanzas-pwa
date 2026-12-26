@@ -1,8 +1,15 @@
 import { ArrowRight, ReceiptText, Sparkles, TrendingDown, Wallet } from 'lucide-react'
-import type { CurrencyCode, QuickAddKind, Settings, Tab, Transaction } from '../types'
+import type {
+  CurrencyCode,
+  CurrencyFilter,
+  QuickAddKind,
+  Settings,
+  Tab,
+  Transaction,
+} from '../types'
 import { getMonthTransactions, sortTransactionsDesc, summarize } from '../lib/calc'
 import { monthLabel, monthLabelCapitalized } from '../lib/dates'
-import { formatCurrency, txCurrency } from '../lib/currencies'
+import { conversionNote, formatCurrency, transactionsForView } from '../lib/currencies'
 import { formatPercent, pluralize } from '../lib/format'
 import { MonthToolbar } from '../components/MonthNav'
 import { TxRow } from '../components/TxRow'
@@ -11,8 +18,10 @@ interface DashboardProps {
   transactions: Transaction[]
   settings: Settings
   month: string
-  currency: CurrencyCode
-  onCurrencyChange: (currency: CurrencyCode) => void
+  filterCurrency: CurrencyFilter
+  displayCurrency: CurrencyCode
+  onFilterCurrencyChange: (currency: CurrencyFilter) => void
+  onDisplayCurrencyChange: (currency: CurrencyCode) => void
   onMonthChange: (month: string) => void
   onOpenMonthPicker: () => void
   onQuickAdd: (kind: QuickAddKind) => void
@@ -31,8 +40,10 @@ export function Dashboard({
   transactions,
   settings,
   month,
-  currency,
-  onCurrencyChange,
+  filterCurrency,
+  displayCurrency,
+  onFilterCurrencyChange,
+  onDisplayCurrencyChange,
   onMonthChange,
   onOpenMonthPicker,
   onQuickAdd,
@@ -44,9 +55,15 @@ export function Dashboard({
   const title = firstName ? `${greeting}, ${firstName}` : greeting
   const allEmpty = transactions.length === 0
 
-  const currencyTxs = transactions.filter((tx) => txCurrency(tx) === currency)
-  const monthTx = getMonthTransactions(currencyTxs, month)
+  const viewTxs = transactionsForView(
+    transactions,
+    filterCurrency,
+    displayCurrency,
+    settings.exchangeRates,
+  )
+  const monthTx = getMonthTransactions(viewTxs, month)
   const summary = summarize(monthTx, month)
+  const note = conversionNote(filterCurrency, displayCurrency)
   const recent = sortTransactionsDesc(monthTx).slice(0, 6)
   const balanceClass =
     summary.balance > 0 ? 'is-positive' : summary.balance < 0 ? 'is-negative' : ''
@@ -152,9 +169,12 @@ export function Dashboard({
                 onChange={onMonthChange}
                 onOpenPicker={onOpenMonthPicker}
                 aside={`${summary.count} ${pluralize(summary.count, 'movimiento', 'movimientos')}`}
-                currency={currency}
-                onCurrencyChange={onCurrencyChange}
+                filterCurrency={filterCurrency}
+                displayCurrency={displayCurrency}
+                onFilterCurrencyChange={onFilterCurrencyChange}
+                onDisplayCurrencyChange={onDisplayCurrencyChange}
               />
+              {note ? <p className="conversion-note">{note}</p> : null}
             </div>
 
             <section className="hero-card hero-compact area-hero" aria-labelledby="hero-title">
@@ -164,12 +184,12 @@ export function Dashboard({
                   Balance del mes
                 </span>
                 <span className="hero-month">
-                  {monthLabelCapitalized(month)} · {currency}
+                  {monthLabelCapitalized(month)} · {displayCurrency}
                 </span>
               </div>
               <div className="hero-main">
                 <div className={`hero-amount ${balanceClass}`.trim()}>
-                  {formatCurrency(summary.balance, currency)}
+                  {formatCurrency(summary.balance, displayCurrency)}
                 </div>
               </div>
               <div className="hero-stats">
@@ -178,14 +198,14 @@ export function Dashboard({
                     <i className="stat-dot income" aria-hidden="true" />
                     Ingresos
                   </span>
-                  <strong>+{formatCurrency(summary.income, currency)}</strong>
+                  <strong>+{formatCurrency(summary.income, displayCurrency)}</strong>
                 </div>
                 <div className="hero-stat">
                   <span>
                     <i className="stat-dot expense" aria-hidden="true" />
                     Gastos
                   </span>
-                  <strong>-{formatCurrency(summary.expenses, currency)}</strong>
+                  <strong>-{formatCurrency(summary.expenses, displayCurrency)}</strong>
                 </div>
                 <div className="hero-stat">
                   <span>
@@ -222,7 +242,7 @@ export function Dashboard({
                     <ReceiptText size={22} />
                   </span>
                   <p>
-                    No hay movimientos en {currency} en {monthLabel(month)}.
+                    No hay movimientos{filterCurrency === 'ALL' ? '' : ` en ${filterCurrency}`} en {monthLabel(month)}.
                   </p>
                   <button
                     type="button"

@@ -7,7 +7,13 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import type { CurrencyCode, CustomCategory, Transaction } from '../types'
+import type {
+  CurrencyCode,
+  CurrencyFilter,
+  CustomCategory,
+  ExchangeRates,
+  Transaction,
+} from '../types'
 import {
   getMonthTransactions,
   sortTransactionsDesc,
@@ -23,7 +29,7 @@ import {
   monthLabel,
   monthLabelCapitalized,
 } from '../lib/dates'
-import { formatCurrency, txCurrency } from '../lib/currencies'
+import { conversionNote, formatCurrency, transactionsForView } from '../lib/currencies'
 import { normalizeText, pluralize } from '../lib/format'
 import { MonthToolbar } from '../components/MonthNav'
 import { TxRow } from '../components/TxRow'
@@ -33,9 +39,12 @@ type Filter = 'all' | 'income' | 'expense'
 interface MovementsProps {
   transactions: Transaction[]
   customCategories: CustomCategory[]
+  rates: ExchangeRates
   month: string
-  currency: CurrencyCode
-  onCurrencyChange: (currency: CurrencyCode) => void
+  filterCurrency: CurrencyFilter
+  displayCurrency: CurrencyCode
+  onFilterCurrencyChange: (currency: CurrencyFilter) => void
+  onDisplayCurrencyChange: (currency: CurrencyCode) => void
   onMonthChange: (month: string) => void
   onOpenMonthPicker: () => void
   onEdit: (tx: Transaction) => void
@@ -50,9 +59,12 @@ interface DateGroup {
 export function Movements({
   transactions,
   customCategories,
+  rates: settingsRates,
   month,
-  currency,
-  onCurrencyChange,
+  filterCurrency,
+  displayCurrency,
+  onFilterCurrencyChange,
+  onDisplayCurrencyChange,
   onMonthChange,
   onOpenMonthPicker,
   onEdit,
@@ -66,14 +78,18 @@ export function Movements({
     setQuery('')
   }, [month])
 
-  const monthTx = useMemo(
+  const viewTxs = useMemo(
     () =>
-      getMonthTransactions(
-        transactions.filter((tx) => txCurrency(tx) === currency),
-        month,
+      transactionsForView(
+        transactions,
+        filterCurrency,
+        displayCurrency,
+        settingsRates,
       ),
-    [transactions, month, currency],
+    [transactions, filterCurrency, displayCurrency, settingsRates],
   )
+  const monthTx = useMemo(() => getMonthTransactions(viewTxs, month), [viewTxs, month])
+  const note = conversionNote(filterCurrency, displayCurrency)
 
   const filtered = useMemo(() => {
     const q = normalizeText(query)
@@ -140,19 +156,25 @@ export function Movements({
         month={month}
         onChange={onMonthChange}
         onOpenPicker={onOpenMonthPicker}
-        currency={currency}
-        onCurrencyChange={onCurrencyChange}
+        filterCurrency={filterCurrency}
+        displayCurrency={displayCurrency}
+        onFilterCurrencyChange={onFilterCurrencyChange}
+        onDisplayCurrencyChange={onDisplayCurrencyChange}
       />
+      {note ? <p className="conversion-note">{note}</p> : null}
 
       {monthTx.length === 0 ? (
         <section className="card empty-state" aria-labelledby="mov-empty-title">
           <span className="empty-state-icon" aria-hidden="true">
             <ReceiptText size={28} />
           </span>
-          <h2 id="mov-empty-title">Sin movimientos en {currency} en {monthLabel(month)}</h2>
+          <h2 id="mov-empty-title">
+            Sin movimientos{filterCurrency === 'ALL' ? '' : ` en ${filterCurrency}`} en{' '}
+            {monthLabel(month)}
+          </h2>
           <p>
-            Cuando registres tus ingresos, gastos o viajes de Uber en {currency},
-            aparecerán aquí agrupados por día.
+            Cuando registres tus ingresos, gastos o viajes de Uber, aparecerán aquí
+            agrupados por día.
           </p>
           <div className="empty-state-actions">
             <button type="button" className="btn btn-primary" onClick={onOpenQuickAdd}>
@@ -225,7 +247,7 @@ export function Movements({
                 <small>
                   {incomeCount} {pluralize(incomeCount, 'ingreso', 'ingresos')}
                 </small>
-                <strong>+{formatCurrency(incomeTotal, currency)}</strong>
+                <strong>+{formatCurrency(incomeTotal, displayCurrency)}</strong>
               </div>
             </div>
             <div className="mov-sum-item is-expense">
@@ -236,7 +258,7 @@ export function Movements({
                 <small>
                   {expenseCount} {pluralize(expenseCount, 'gasto', 'gastos')}
                 </small>
-                <strong>-{formatCurrency(expenseTotal, currency)}</strong>
+                <strong>-{formatCurrency(expenseTotal, displayCurrency)}</strong>
               </div>
             </div>
           </div>
@@ -277,10 +299,10 @@ export function Movements({
                           }`.trim()}
                         >
                           {dayNet > 0
-                            ? `+${formatCurrency(dayNet, currency)}`
+                            ? `+${formatCurrency(dayNet, displayCurrency)}`
                             : dayNet < 0
-                              ? `-${formatCurrency(-dayNet, currency)}`
-                              : formatCurrency(0, currency)}
+                              ? `-${formatCurrency(-dayNet, displayCurrency)}`
+                              : formatCurrency(0, displayCurrency)}
                         </span>
                       </div>
                     </div>

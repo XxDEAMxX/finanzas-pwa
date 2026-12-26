@@ -412,7 +412,7 @@ p {
   height: 68px;
   padding: 4px;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   align-items: stretch;
   background: var(--surface);
   border: 1px solid var(--sidebar-border);
@@ -430,7 +430,7 @@ p {
   border: 0;
   background: transparent;
   color: var(--muted);
-  font-size: 0.62rem;
+  font-size: 0.59rem;
   font-weight: 650;
   letter-spacing: -0.01em;
   padding: 4px 2px;
@@ -438,8 +438,8 @@ p {
 }
 
 .bnav-icon {
-  width: 36px;
-  height: 28px;
+  width: 34px;
+  height: 27px;
   border-radius: 11px;
   display: grid;
   place-items: center;
@@ -5723,4 +5723,534 @@ input[type='date'].input::-webkit-calendar-picker-indicator {
   font-size: 0.68rem;
   font-weight: 600;
   line-height: 1.4;
+}
+
+/* Selector de moneda y conversión automática */
+.currency-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.currency-inline {
+  gap: 4px;
+}
+
+.currency-inline-label {
+  color: var(--muted);
+  font-size: 0.62rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.currency-inline select {
+  height: 34px;
+  padding: 0 24px 0 9px;
+  font-size: 0.7rem;
+}
+
+.conversion-note {
+  margin: -8px 0 14px;
+  padding: 0 2px;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* ==========================================================================
+   Cuentas y plataformas (efectivo, Nu, Nequi, Daviplata, Banco…)
+   ========================================================================== */
+
+.accounts-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.accounts-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 20px;
+  border-radius: 28px;
+  background: var(--hero-bg);
+  color: #fff;
+  box-shadow: var(--hero-shadow);
+}
+
+.accounts-hero-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.accounts-hero-label {
+  display: block;
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 0.7rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.accounts-total {
+  display: block;
+  margin-top: 6px;
+  color: #fff;
+  font-size: clamp(1.9rem, 7.4vw, 2.7rem);
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.accounts-total-sub {
+  margin: 6px 0 0;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+
+.accounts-display {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.accounts-display-btn {
+  min-width: 44px;
+  height: 30px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.accounts-display-btn.is-active {
+  background: var(--hero-accent);
+  color: var(--on-accent);
+}
+
+.accounts-currency-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.accounts-currency-tile {
+  min-width: 0;
+  padding: 10px 11px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.accounts-currency-name {
+  display: block;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.accounts-currency-name small {
+  display: block;
+  margin-top: 1px;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 0.56rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.accounts-currency-tile strong {
+  display: block;
+  margin-top: 6px;
+  color: #fff;
+  font-size: 0.86rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.accounts-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.accounts-split-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 20px;
+}
+
+.accounts-split-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.accounts-split-icon.is-cash {
+  background: var(--lime-soft);
+  color: var(--eyebrow);
+}
+
+.accounts-split-icon.is-account {
+  background: var(--income-soft);
+  color: var(--income);
+}
+
+.accounts-split-card > div {
+  min-width: 0;
+}
+
+.accounts-split-card span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.accounts-split-card strong {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.accounts-split-card small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.62rem;
+  line-height: 1.3;
+}
+
+.accounts-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.accounts-section-head {
+  padding: 0 2px;
+}
+
+.account-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.account-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 15px 16px;
+}
+
+.account-card-main {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.account-card-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.account-card-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.account-card-info h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.account-card-info span {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.account-kind-badge {
+  flex: none;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.account-kind-badge.is-cash {
+  background: var(--lime-soft);
+  color: var(--eyebrow);
+}
+
+.account-kind-badge.is-account {
+  background: var(--income-soft);
+  color: var(--income);
+}
+
+.account-card-balances {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  border-radius: 15px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+
+.account-balance-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.account-balance-line span {
+  color: var(--muted);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.account-balance-line strong {
+  font-size: 0.98rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.account-balance-converted {
+  color: var(--muted);
+  font-size: 0.66rem;
+  font-weight: 600;
+  text-align: right;
+}
+
+.account-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.account-card-actions .btn-sm {
+  min-height: 38px;
+  padding: 0 12px;
+  font-size: 0.76rem;
+}
+
+.account-history-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.account-history-card .card-head {
+  margin-bottom: 0;
+}
+
+.account-history-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.account-history-filter .select-input {
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.account-movement-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.account-movement {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 2px;
+  border-bottom: 1px solid var(--line);
+}
+
+.account-movement:last-child {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+
+.account-movement-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.account-movement-icon.is-income {
+  background: var(--income-soft);
+  color: var(--income);
+}
+
+.account-movement-icon.is-expense {
+  background: var(--expense-soft);
+  color: var(--expense);
+}
+
+.account-movement-icon.is-transfer {
+  background: var(--soft-2);
+  color: var(--muted);
+}
+
+.account-movement-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.account-movement-main strong {
+  display: block;
+  font-size: 0.83rem;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-movement-main span {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.68rem;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-movement-side {
+  flex: none;
+  text-align: right;
+}
+
+.account-movement-side strong {
+  display: block;
+  font-size: 0.83rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.account-movement-side strong.is-income {
+  color: var(--income);
+}
+
+.account-movement-side strong.is-expense {
+  color: var(--expense);
+}
+
+.account-movement-side strong.is-transfer {
+  color: var(--ink);
+}
+
+.account-movement-side small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.62rem;
+  font-weight: 600;
+}
+
+.transfer-available {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 15px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+
+.transfer-available span {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 650;
+}
+
+.transfer-available strong {
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 380px) {
+  .accounts-currency-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .accounts-currency-tile {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .accounts-currency-tile strong {
+    margin-top: 0;
+  }
+
+  .accounts-currency-name small {
+    display: none;
+  }
+
+  .accounts-split {
+    grid-template-columns: 1fr;
+  }
 }

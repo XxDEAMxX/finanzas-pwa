@@ -68,6 +68,8 @@ export function buildSeedBackup() {
       exchangeRates: { usdCop: 4000, cadCop: 2900 },
       exchangeRatesUpdatedAt: null,
       exchangeRatesSource: null,
+      accountTransfers: [],
+      accountAdjustments: [],
     },
     transactions,
   }

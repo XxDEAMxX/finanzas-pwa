@@ -235,12 +235,12 @@ const xlsxStat = await fs.stat(xlsxPath);
 assert.ok(xlsxStat.size > 8000, 'xlsx generado con contenido');
 const workbook = new ExcelJS.Workbook();
 await workbook.xlsx.readFile(xlsxPath);
-assert.deepEqual(workbook.worksheets.map((w) => w.name), ['Resumen', 'Movimientos', 'Uber', 'Mensual', 'Categorías', 'Monedas']);
+assert.deepEqual(workbook.worksheets.map((w) => w.name), ['Resumen', 'Movimientos', 'Uber', 'Mensual', 'Categorías', 'Monedas', 'Cuentas']);
 assert.equal(workbook.getWorksheet('Resumen').getCell('A1').value, 'Ruta · Reporte financiero');
 assert.equal(workbook.getWorksheet('Uber').getCell('A1').value, 'Uber · Detalle y rentabilidad');
 assert.equal(workbook.getWorksheet('Resumen').getCell('B7').value, 2277000);
 assert.equal(workbook.getWorksheet('Resumen').getCell('B8').value, 2068400);
-log(`Excel descargado y validado (${xlsxStat.size} bytes, 6 hojas)`);
+log(`Excel descargado y validado (${xlsxStat.size} bytes, 7 hojas)`);
 await page.locator('.export-ready-sheet .icon-btn').click();
 await page.waitForSelector('.export-ready-sheet', { state: 'detached' });
 

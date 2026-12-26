@@ -12,7 +12,12 @@ import {
   Target,
   Wallet,
 } from 'lucide-react'
-import type { CurrencyCode, Settings, Transaction } from '../types'
+import type {
+  CurrencyCode,
+  CurrencyFilter,
+  Settings,
+  Transaction,
+} from '../types'
 import {
   categoryTotals,
   donutItems,
@@ -28,10 +33,11 @@ import {
   monthShortYear,
 } from '../lib/dates'
 import {
+  conversionNote,
   convertCurrency,
   formatCompactCurrency,
   formatCurrency,
-  txCurrency,
+  transactionsForView,
 } from '../lib/currencies'
 import { formatNumber, formatPercent, percentChange, pluralize } from '../lib/format'
 import { DonutChart } from '../components/DonutChart'
@@ -42,8 +48,10 @@ interface InsightsProps {
   transactions: Transaction[]
   settings: Settings
   month: string
-  currency: CurrencyCode
-  onCurrencyChange: (currency: CurrencyCode) => void
+  filterCurrency: CurrencyFilter
+  displayCurrency: CurrencyCode
+  onFilterCurrencyChange: (currency: CurrencyFilter) => void
+  onDisplayCurrencyChange: (currency: CurrencyCode) => void
   onMonthChange: (month: string) => void
   onOpenMonthPicker: () => void
   onOpenQuickAdd: () => void
@@ -120,24 +128,28 @@ export function Insights({
   transactions,
   settings,
   month,
-  currency,
-  onCurrencyChange,
+  filterCurrency,
+  displayCurrency,
+  onFilterCurrencyChange,
+  onDisplayCurrencyChange,
   onMonthChange,
   onOpenMonthPicker,
   onOpenQuickAdd,
   onOpenSettings,
 }: InsightsProps) {
-  const currencyTxs = transactions.filter((tx) => txCurrency(tx) === currency)
-  const monthTx = getMonthTransactions(currencyTxs, month)
+  const currency = displayCurrency
+  const rates = settings.exchangeRates
+  const viewTxs = transactionsForView(transactions, filterCurrency, currency, rates)
+  const monthTx = getMonthTransactions(viewTxs, month)
   const summary = summarize(monthTx, month)
   const previousMonth = addMonths(month, -1)
-  const previous = summarizeMonth(currencyTxs, previousMonth)
+  const previous = summarizeMonth(viewTxs, previousMonth)
   const previousLabel = monthShortYear(previousMonth)
   const customCategories = settings.customCategories ?? []
   const expenseTotals = categoryTotals(monthTx, 'expense', customCategories)
   const expenseDonut = donutItems(expenseTotals, 6)
-  const series = trendSeries(currencyTxs, month, 6)
-  const rates = settings.exchangeRates
+  const series = trendSeries(viewTxs, month, 6)
+  const note = conversionNote(filterCurrency, currency)
   const hasTrendData = series.some((m) => m.income > 0 || m.expenses > 0)
   const hasUberData =
     summary.uberIncome > 0 || summary.uberTrips > 0 || summary.workExpenses > 0
@@ -268,9 +280,12 @@ export function Insights({
         month={month}
         onChange={onMonthChange}
         onOpenPicker={onOpenMonthPicker}
-        currency={currency}
-        onCurrencyChange={onCurrencyChange}
+        filterCurrency={filterCurrency}
+        displayCurrency={displayCurrency}
+        onFilterCurrencyChange={onFilterCurrencyChange}
+        onDisplayCurrencyChange={onDisplayCurrencyChange}
       />
+      {note ? <p className="conversion-note">{note}</p> : null}
 
       {!monthHasData ? (
         <>

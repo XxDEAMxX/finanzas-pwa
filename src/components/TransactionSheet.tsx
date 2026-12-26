@@ -420,7 +420,7 @@ export function TransactionSheet({
 
           <div className="form-block">
             <span className="field-label" id={`${baseId}-method`}>
-              {type === 'income' ? '¿Cómo recibiste el pago?' : '¿Cómo pagaste?'}
+              {type === 'income' ? '¿En qué cuenta recibiste el pago?' : '¿Con qué cuenta pagaste?'}
             </span>
             <div className="method-chips" role="group" aria-labelledby={`${baseId}-method`}>
               {PAYMENT_METHODS.map((method) => (

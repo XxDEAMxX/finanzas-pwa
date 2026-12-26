@@ -12,6 +12,8 @@ const SETTINGS: Settings = {
   exchangeRates: { usdCop: 4000, cadCop: 2900 },
   exchangeRatesUpdatedAt: null,
   exchangeRatesSource: null,
+  accountTransfers: [],
+  accountAdjustments: [],
 }
 
 const TXS: Transaction[] = [
@@ -76,10 +78,10 @@ function findRow(ws: ExcelJS.Worksheet, col: number, value: string): number {
 }
 
 describe('reporte Excel', () => {
-  it('genera un .xlsx con las 6 hojas esperadas y metadatos', async () => {
+  it('genera un .xlsx con las 7 hojas esperadas y metadatos', async () => {
     const wb = await roundTrip(TXS)
     expect(wb.worksheets.map((w) => w.name)).toEqual([...EXCEL_SHEETS])
-    expect(EXCEL_SHEETS).toEqual(['Resumen', 'Movimientos', 'Uber', 'Mensual', 'Categorías', 'Monedas'])
+    expect(EXCEL_SHEETS).toEqual(['Resumen', 'Movimientos', 'Uber', 'Mensual', 'Categorías', 'Monedas', 'Cuentas'])
     expect(wb.title).toBe('Reporte financiero Ruta')
     expect(wb.creator).toContain('Ruta')
     expect(XLSX_MIME).toContain('spreadsheetml')
@@ -287,6 +289,55 @@ describe('reporte Excel', () => {
     const resumen = wb.getWorksheet('Resumen')!
     expect(resumen.getCell('B7').value).toBe(1215000 + 400000)
     expect(resumen.getCell('B8').value).toBe(833000 + 121500)
+  })
+
+  it('Cuentas: saldos por cuenta, total en físico/cuentas, transferencias y ajustes', async () => {
+    const settings: Settings = {
+      ...SETTINGS,
+      accountTransfers: [
+        { id: 'tr_1', fromAccountId: 'cash', toAccountId: 'nu', amount: 50000, currency: 'COP', date: '2026-12-24', note: 'Paso a Nu', createdAt: '2026-12-24T12:00:00.000Z' },
+      ],
+      accountAdjustments: [
+        { id: 'adj_1', accountId: 'cash', amount: 200000, currency: 'COP', date: '2026-12-01', note: 'Saldo inicial', createdAt: '2026-12-01T12:00:00.000Z' },
+      ],
+    }
+    const txs: Transaction[] = [
+      {
+        id: 'nu1', type: 'income', amount: 300000, currency: 'COP', date: '2026-12-23', category: 'salario', description: 'Pago a Nu',
+        paymentMethod: 'nu', source: 'other',
+        createdAt: '2026-12-23T15:00:00.000Z', updatedAt: '2026-12-23T15:00:00.000Z',
+      },
+      {
+        id: 'cash1', type: 'expense', amount: 20000, currency: 'COP', date: '2026-12-23', category: 'alimentacion', description: 'Almuerzo',
+        paymentMethod: 'efectivo', scope: 'personal',
+        createdAt: '2026-12-23T16:00:00.000Z', updatedAt: '2026-12-23T16:00:00.000Z',
+      },
+    ]
+    const wb = await roundTrip(txs, settings)
+    const ws = wb.getWorksheet('Cuentas')!
+    expect(ws.getCell('A1').value).toBe('Cuentas y transferencias')
+    const flat: unknown[] = []
+    for (let r = 1; r <= ws.rowCount; r++) {
+      for (let c = 1; c <= 7; c++) {
+        const v = ws.getCell(r, c).value
+        if (v !== null && v !== undefined) flat.push(v)
+      }
+    }
+    expect(flat).toContain('Efectivo')
+    expect(flat).toContain('Nu')
+    expect(flat).toContain('TOTAL EN FÍSICO (COP)')
+    expect(flat).toContain('TOTAL EN CUENTAS (COP)')
+    expect(flat).toContain('TOTAL GENERAL (COP)')
+    expect(flat).toContain('Paso a Nu')
+    expect(flat).toContain('Saldo inicial')
+    // Efectivo: 200.000 ajuste - 20.000 gasto - 50.000 transferencia = 130.000
+    // Nu: 300.000 ingreso + 50.000 transferencia = 350.000
+    const cashRow = findRow(ws, 1, 'Efectivo')
+    expect(ws.getCell(cashRow, 4).value).toBe(130000)
+    const nuRow = findRow(ws, 1, 'Nu')
+    expect(ws.getCell(nuRow, 4).value).toBe(350000)
+    const totalRow = findRow(ws, 1, 'TOTAL GENERAL (COP)')
+    expect(ws.getCell(totalRow, 5).value).toBe(480000)
   })
 
   it('exporta un libro válido aunque no haya movimientos', async () => {

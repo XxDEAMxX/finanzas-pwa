@@ -1,10 +1,12 @@
 export type TxType = 'income' | 'expense'
 export type CurrencyCode = 'COP' | 'USD' | 'CAD'
+export type CurrencyFilter = CurrencyCode | 'ALL'
 export type ThemeName = 'light' | 'dark' | 'pink'
 export type IncomeSource = 'uber' | 'other'
 export type ExpenseScope = 'personal' | 'work'
 export type PaymentMethod =
   | 'efectivo'
+  | 'nu'
   | 'nequi'
   | 'daviplata'
   | 'transferencia'
@@ -48,6 +50,31 @@ export interface ExchangeRates {
   cadCop: number
 }
 
+export type AccountId = 'cash' | 'nu' | 'nequi' | 'daviplata' | 'banco' | 'otro'
+export type AccountKind = 'cash' | 'account'
+
+export interface AccountTransfer {
+  id: string
+  fromAccountId: AccountId
+  toAccountId: AccountId
+  amount: number
+  currency: CurrencyCode
+  date: string
+  note: string
+  createdAt: string
+}
+
+export interface AccountAdjustment {
+  id: string
+  accountId: AccountId
+  /** Positivo si sube el saldo, negativo si baja. */
+  amount: number
+  currency: CurrencyCode
+  date: string
+  note: string
+  createdAt: string
+}
+
 export interface Settings {
   userName: string
   /** Presupuesto mensual de gastos totales. null = sin presupuesto. */
@@ -64,6 +91,10 @@ export interface Settings {
   exchangeRatesUpdatedAt: string | null
   /** Origen de las tasas: fuente pública o 'manual'. */
   exchangeRatesSource: string | null
+  /** Movimientos de dinero entre cuentas (no son ingresos ni gastos). */
+  accountTransfers: AccountTransfer[]
+  /** Ajustes de saldo de una cuenta (para fijar el dinero real disponible). */
+  accountAdjustments: AccountAdjustment[]
 }
 
 export interface BackupFile {
@@ -75,7 +106,7 @@ export interface BackupFile {
   transactions: Transaction[]
 }
 
-export type Tab = 'home' | 'movements' | 'insights' | 'settings'
+export type Tab = 'home' | 'movements' | 'accounts' | 'insights' | 'settings'
 
 export type QuickAddKind = 'uber' | 'income' | 'expense'
 

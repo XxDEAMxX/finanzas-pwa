@@ -169,46 +169,84 @@ await addTx({ kind: 'expense', currency: 'CAD', amount: '40,50', category: 'Ocio
 await waitText('.hero-month', 'CAD');
 await waitText('.hero-amount', '-CA$ 40,50');
 
-// Inicio en COP no mezcla las otras divisas
-await page.locator('.currency-inline select').selectOption('COP');
+// Conversión automática en Inicio: el mismo dinero visto en otra moneda
+const filterSelect = () => page.getByLabel('Moneda de los movimientos');
+const displaySelect = () => page.getByLabel('Ver montos en');
+
+await filterSelect().selectOption('COP');
 await page.waitForTimeout(200);
 assert.ok((await text('.hero-amount')).includes('$ 0'), 'Inicio COP sin movimientos: ' + (await text('.hero-amount')));
-await page.locator('.currency-inline select').selectOption('USD');
+await filterSelect().selectOption('USD');
 await page.waitForTimeout(200);
 assert.ok((await text('.hero-amount')).includes('US$ 200,00'), 'Inicio USD conserva su balance');
-await page.locator('.currency-inline select').selectOption('CAD');
+await filterSelect().selectOption('CAD');
 await page.waitForTimeout(200);
 assert.ok((await text('.hero-amount')).includes('-CA$ 40,50'), 'Inicio CAD conserva su balance');
 
-// Movimientos separados por moneda
+// USD -> CAD: 200 USD = 273,33 CAD con tasas 4100/3000
+await filterSelect().selectOption('USD');
+await page.waitForTimeout(150);
+await displaySelect().selectOption('CAD');
+await page.waitForTimeout(200);
+assert.ok((await text('.hero-amount')).includes('CA$ 273,33'), '200 USD convertidos a CAD: ' + (await text('.hero-amount')));
+assert.ok((await text('.conversion-note')).includes('Movimientos en USD convertidos a CAD.'), 'nota de conversión USD→CAD: ' + (await text('.conversion-note')));
+
+// CAD -> COP: 40,50 CAD = 121.500 COP
+await filterSelect().selectOption('CAD');
+await page.waitForTimeout(150);
+await displaySelect().selectOption('COP');
+await page.waitForTimeout(200);
+assert.ok((await text('.hero-amount')).includes('-$ 121.500'), '40,50 CAD convertidos a COP: ' + (await text('.hero-amount')));
+assert.ok((await text('.conversion-note')).includes('Movimientos en CAD convertidos a COP.'), 'nota de conversión CAD→COP');
+
+// Todas las divisas convertidas a USD: 200 USD - 29,63 USD = 170,37 USD
+await filterSelect().selectOption('ALL');
+await page.waitForTimeout(150);
+await displaySelect().selectOption('USD');
+await page.waitForTimeout(200);
+assert.ok((await text('.hero-amount')).includes('US$ 170,37'), 'total de todas las divisas en USD: ' + (await text('.hero-amount')));
+assert.ok((await text('.conversion-note')).includes('Todas las divisas convertidas a USD.'), 'nota de todas las divisas');
+await page.screenshot({ path: `${SHOTS}/home-converted.png` });
+
+// Movimientos separados por moneda y también convertidos automáticamente
 await gotoTab(page, 'Movimientos');
 await page.waitForSelector('.mov-summary');
-await page.locator('.currency-inline select').selectOption('USD');
+await filterSelect().selectOption('USD');
 await page.waitForTimeout(200);
 assert.ok((await text('.mov-summary')).includes('+US$ 200,00'), 'Movimientos USD: ' + (await text('.mov-summary')));
 assert.equal(await page.locator('.tx-row').count(), 1, 'un movimiento en USD');
 assert.ok((await text('.mov-list')).includes('Pago en dólares'));
-await page.locator('.currency-inline select').selectOption('CAD');
+await filterSelect().selectOption('CAD');
 await page.waitForTimeout(200);
 assert.ok((await text('.mov-summary')).includes('-CA$ 40,50'), 'Movimientos CAD: ' + (await text('.mov-summary')));
 assert.equal(await page.locator('.tx-row').count(), 1, 'un movimiento en CAD');
 assert.ok((await text('.mov-list')).includes('Cena en Canadá'));
-await page.locator('.currency-inline select').selectOption('COP');
+await filterSelect().selectOption('COP');
 await page.waitForTimeout(200);
 assert.equal(await page.locator('.tx-row').count(), 0, 'sin movimientos en COP');
+await filterSelect().selectOption('ALL');
+await displaySelect().selectOption('USD');
+await page.waitForTimeout(200);
+assert.equal(await page.locator('.tx-row').count(), 2, 'dos movimientos convertidos a USD');
+assert.ok((await text('.mov-summary')).includes('+US$ 200,00') && (await text('.mov-summary')).includes('-US$ 29,63'), 'resumen convertido a USD: ' + (await text('.mov-summary')));
+assert.ok((await text('.mov-list')).includes('US$ 29,63'), 'gasto CAD mostrado en USD');
 
-// Análisis separado por moneda
+// Análisis separado por moneda y convertido automáticamente
 await gotoTab(page, 'Análisis');
-await page.waitForSelector('.currency-inline select');
-await page.locator('.currency-inline select').selectOption('USD');
 await page.waitForSelector('.kpi-grid');
+await filterSelect().selectOption('USD');
 await page.waitForTimeout(300);
 let kpis = await text('.kpi-grid');
 assert.ok(kpis.includes('US$ 200,00'), 'KPI ingresos USD: ' + kpis);
-await page.locator('.currency-inline select').selectOption('CAD');
+await filterSelect().selectOption('CAD');
 await page.waitForTimeout(300);
 kpis = await text('.kpi-grid');
 assert.ok(kpis.includes('CA$ 40,50'), 'KPI gastos CAD: ' + kpis);
+await filterSelect().selectOption('ALL');
+await displaySelect().selectOption('USD');
+await page.waitForTimeout(300);
+kpis = await text('.kpi-grid');
+assert.ok(kpis.includes('US$ 200,00') && kpis.includes('US$ 29,63'), 'KPIs convertidos a USD: ' + kpis);
 
 // 6. Respaldo JSON incluye monedas y tasas, sin datos de ahorros
 backup = await stored();
@@ -235,7 +273,7 @@ await page.locator('.export-ready-sheet .icon-btn').click();
 await page.waitForSelector('.export-ready-sheet', { state: 'detached' });
 const wb = new ExcelJS.Workbook();
 await wb.xlsx.readFile(xlsxPath);
-assert.deepEqual(wb.worksheets.map((w) => w.name), ['Resumen', 'Movimientos', 'Uber', 'Mensual', 'Categorías', 'Monedas']);
+assert.deepEqual(wb.worksheets.map((w) => w.name), ['Resumen', 'Movimientos', 'Uber', 'Mensual', 'Categorías', 'Monedas', 'Cuentas']);
 const sheetText = (ws) => {
   const parts = [];
   for (let r = 1; r <= ws.rowCount; r++) for (let c = 1; c <= ws.columnCount; c++) {

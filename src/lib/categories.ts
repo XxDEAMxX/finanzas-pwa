@@ -506,6 +506,7 @@ export function resolveCategoryForTransaction(
 
 export const PAYMENT_METHODS: { id: PaymentMethod; label: string; icon: LucideIcon }[] = [
   { id: 'efectivo', label: 'Efectivo', icon: Banknote },
+  { id: 'nu', label: 'Nu', icon: Smartphone },
   { id: 'nequi', label: 'Nequi', icon: Smartphone },
   { id: 'daviplata', label: 'Daviplata', icon: Smartphone },
   { id: 'transferencia', label: 'Transferencia', icon: Landmark },

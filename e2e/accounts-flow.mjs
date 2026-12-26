@@ -1,0 +1,249 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import { chromium, webkit, devices } from 'playwright';
+import ExcelJS from 'exceljs';
+import { gotoTab } from './helpers.mjs';
+
+const BASE = process.env.BASE_URL || 'http://127.0.0.1:4173/';
+const SHOTS = '/tmp/ruta-shots';
+await fs.mkdir(SHOTS, { recursive: true });
+const browserType = process.env.BROWSER === 'webkit' ? webkit : chromium;
+const browser = await browserType.launch();
+const context = await browser.newContext({
+  ...devices['iPhone 15'],
+  deviceScaleFactor: 2,
+  locale: 'es-CO',
+  timezoneId: 'America/Bogota',
+  serviceWorkers: 'block',
+});
+const page = await context.newPage();
+const errors = [];
+page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+page.on('pageerror', (e) => errors.push('PAGEERROR: ' + e.message));
+
+const text = async (sel) => (await page.locator(sel).first().innerText()).replace(/\s+/g, ' ').trim();
+const waitText = async (sel, expected, timeout = 7000) => {
+  const start = Date.now();
+  let last = '';
+  while (Date.now() - start < timeout) {
+    const loc = page.locator(sel).first();
+    if (await loc.count()) {
+      last = (await loc.innerText()).replace(/\s+/g, ' ').trim();
+      if (last.includes(expected)) return;
+    }
+    await page.waitForTimeout(100);
+  }
+  assert.fail(`${sel}: no contiene "${expected}" en "${last}"`);
+};
+const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('ruta:backup:v1')));
+const closeToast = async () => {
+  const btn = page.locator('.toast-close');
+  if (await btn.count()) {
+    await btn.first().click();
+    await page.waitForTimeout(120);
+  }
+};
+
+// Tasas fijas para que las conversiones de la prueba sean deterministas.
+const rateUpdateUnix = Math.floor(Date.now() / 1000);
+await page.route(/open\.er-api\.com|exchangerate-api\.com|currency-api/, async (route) => {
+  await route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      result: 'success',
+      base_code: 'USD',
+      time_last_update_unix: rateUpdateUnix,
+      rates: { USD: 1, COP: 4000, CAD: 1.3793103448 },
+    }),
+  });
+});
+
+const goAccounts = async () => {
+  await gotoTab(page, 'Cuentas');
+  await page.waitForSelector('.accounts-hero');
+};
+const accountCard = (name) => page.locator('.account-card').filter({ hasText: name }).first();
+const openTransfer = async (name) => {
+  await accountCard(name).getByRole('button', { name: 'Transferir' }).click();
+  await page.waitForSelector('.transfer-sheet');
+  await page.waitForTimeout(150);
+};
+const openAdjust = async (name) => {
+  await accountCard(name).getByRole('button', { name: 'Ajustar saldo' }).click();
+  await page.waitForSelector('.adjust-sheet');
+  await page.waitForTimeout(150);
+};
+const submitSheet = async (selector, toast) => {
+  await page.locator(`${selector} button[type="submit"]`).click();
+  await page.waitForSelector(selector, { state: 'detached', timeout: 6000 });
+  if (toast) {
+    await waitText('.toast-text', toast);
+    await closeToast();
+  }
+};
+const adjustBalance = async (name, target, note = '') => {
+  await openAdjust(name);
+  await page.locator('.adjust-sheet .amount-field input').fill(String(target));
+  if (note) await page.locator('.adjust-sheet input[maxlength="120"]').fill(note);
+  await submitSheet('.adjust-sheet', 'Saldo ajustado');
+};
+const transfer = async (from, to, amount, note = '') => {
+  await openTransfer(from);
+  await page.locator('.transfer-sheet select').nth(0).selectOption({ label: from });
+  await page.locator('.transfer-sheet select').nth(1).selectOption({ label: to });
+  await page.locator('.transfer-sheet .amount-field input').fill(String(amount));
+  if (note) await page.locator('.transfer-sheet input[maxlength="120"]').fill(note);
+  await submitSheet('.transfer-sheet', 'Transferencia registrada');
+};
+const addTx = async ({ kind, amount, category, method, description, date }) => {
+  await page.locator('.fab').click();
+  await page.waitForSelector('.quick-add-sheet');
+  await page.locator(`.quick-option-${kind}`).click();
+  await page.waitForSelector('.tx-sheet');
+  await page.waitForTimeout(150);
+  await page.locator('.tx-sheet .cat-chip').filter({ hasText: category }).first().click();
+  await page.locator('.tx-sheet .amount-field input').fill(String(amount));
+  await page.locator('.tx-sheet .method-chip', { hasText: method }).first().click();
+  if (date) await page.locator('.tx-sheet input[type="date"]').fill(date);
+  if (description) await page.locator('.tx-sheet input[maxlength="140"]').fill(description);
+  await page.locator('.tx-sheet button[type="submit"]').click();
+  await page.waitForSelector('.tx-sheet', { state: 'detached', timeout: 6000 });
+  await page.waitForTimeout(200);
+  await closeToast();
+};
+
+await page.goto(BASE, { waitUntil: 'networkidle' });
+await page.waitForSelector('.screen');
+
+// 1. Cuentas: efectivo + plataformas (Nu incluida), todo en cero al inicio
+await goAccounts();
+assert.equal(await page.locator('.account-card').count(), 6, 'seis cuentas: Efectivo, Nu, Nequi, Daviplata, Banco y Otro');
+const cardsText = await text('.account-card-list');
+for (const expected of ['Efectivo', 'Nu', 'Nequi', 'Daviplata', 'Banco', 'Otro']) {
+  assert.ok(cardsText.includes(expected), `cuenta "${expected}" visible`);
+}
+assert.ok((await text('.accounts-hero')).includes('$ 0'), 'dinero total inicial en 0');
+assert.ok((await text('.accounts-split')).includes('En físico') && (await text('.accounts-split')).includes('En cuentas'), 'resumen físico vs cuentas');
+await page.screenshot({ path: `${SHOTS}/accounts-empty.png` });
+
+// 2. Ajustar saldos reales: Efectivo 200.000 y Nu 300.000
+await adjustBalance('Efectivo', 200000, 'Saldo inicial');
+await adjustBalance('Nu', 300000, 'Saldo inicial');
+assert.ok((await text('.accounts-hero')).includes('$ 500.000'), 'total tras saldos iniciales: ' + (await text('.accounts-hero')));
+let splitText = await text('.accounts-split');
+assert.ok(splitText.includes('$ 200.000') && splitText.includes('$ 300.000'), 'físico vs cuentas: ' + splitText);
+assert.ok((await accountCard('Efectivo').innerText()).includes('$ 200.000'), 'saldo Efectivo');
+assert.ok((await accountCard('Nu').innerText()).includes('$ 300.000'), 'saldo Nu');
+
+// 3. Ingreso recibido en Nu y gasto pagado en efectivo
+await addTx({ kind: 'income', amount: '150000', category: 'Salario', method: 'Nu', description: 'Pago cliente', date: '2026-12-26' });
+await goAccounts();
+assert.ok((await accountCard('Nu').innerText()).includes('$ 450.000'), 'Nu suma el ingreso: ' + (await accountCard('Nu').innerText()));
+assert.ok((await text('.accounts-hero')).includes('$ 650.000'), 'total tras ingreso: ' + (await text('.accounts-hero')));
+await addTx({ kind: 'expense', amount: '20000', category: 'Alimentación', method: 'Efectivo', description: 'Almuerzo', date: '2026-12-26' });
+await goAccounts();
+assert.ok((await accountCard('Efectivo').innerText()).includes('$ 180.000'), 'Efectivo resta el gasto: ' + (await accountCard('Efectivo').innerText()));
+assert.ok((await text('.accounts-hero')).includes('$ 630.000'), 'total tras gasto: ' + (await text('.accounts-hero')));
+
+// 4. Mover dinero: efectivo → Nu y Nu → efectivo (no cambia el total)
+await transfer('Efectivo', 'Nu', '50000', 'Paso a Nu');
+assert.ok((await accountCard('Efectivo').innerText()).includes('$ 130.000'), 'Efectivo tras transferir a Nu');
+assert.ok((await accountCard('Nu').innerText()).includes('$ 500.000'), 'Nu tras recibir efectivo');
+assert.ok((await text('.accounts-hero')).includes('$ 630.000'), 'la transferencia no cambia el total');
+await transfer('Nu', 'Efectivo', '30000', 'Retiro a efectivo');
+assert.ok((await accountCard('Efectivo').innerText()).includes('$ 160.000'), 'Efectivo tras retiro de Nu');
+assert.ok((await accountCard('Nu').innerText()).includes('$ 470.000'), 'Nu tras enviar a efectivo');
+assert.ok((await text('.accounts-hero')).includes('$ 630.000'), 'total sigue igual tras transferencias');
+splitText = await text('.accounts-split');
+assert.ok(splitText.includes('$ 160.000') && splitText.includes('$ 470.000'), 'físico vs cuentas tras transferencias: ' + splitText);
+await page.evaluate(() => window.scrollTo(0, 0));
+await page.waitForTimeout(200);
+await page.screenshot({ path: `${SHOTS}/accounts-top.png` });
+await page.evaluate(() => window.scrollTo(0, 560));
+await page.waitForTimeout(200);
+await page.screenshot({ path: `${SHOTS}/accounts-cards.png` });
+
+// 5. Trazabilidad: ingresos, gastos, transferencias y ajustes
+const historyText = await text('.account-history-card');
+for (const expected of ['Transferencia Efectivo → Nu', 'Transferencia Nu → Efectivo', 'Salario', 'Alimentación', 'Ajuste de saldo', 'Paso a Nu', 'Retiro a efectivo']) {
+  assert.ok(historyText.includes(expected), `historial debe incluir "${expected}"`);
+}
+await page.locator('#account-history-filter').selectOption('nu');
+await page.waitForTimeout(200);
+const nuHistory = await text('.account-movement-list');
+assert.ok(nuHistory.includes('Transferencia Efectivo → Nu') && nuHistory.includes('+$ 50.000'), 'Nu recibe transferencia: ' + nuHistory);
+assert.ok(nuHistory.includes('Transferencia Nu → Efectivo') && nuHistory.includes('-$ 30.000'), 'Nu envía transferencia: ' + nuHistory);
+assert.ok(nuHistory.includes('Salario') && nuHistory.includes('+$ 150.000'), 'Nu incluye ingreso');
+assert.ok(!nuHistory.includes('Almuerzo'), 'el filtro Nu no muestra gastos de efectivo');
+await page.locator('.account-history-card').scrollIntoViewIfNeeded();
+await page.waitForTimeout(250);
+await page.screenshot({ path: `${SHOTS}/accounts-history.png` });
+
+// 6. Validaciones: no transferir más del saldo disponible ni ajustar al mismo saldo
+await openTransfer('Efectivo');
+await page.locator('.transfer-sheet .amount-field input').fill('999999');
+await page.locator('.transfer-sheet button[type="submit"]').click();
+await waitText('.transfer-sheet .form-error', 'No tienes saldo suficiente en Efectivo ($ 160.000).');
+assert.equal(await page.locator('.transfer-sheet').count(), 1, 'la hoja sigue abierta');
+await page.locator('.transfer-sheet .icon-btn[aria-label="Cerrar"]').click();
+await page.waitForSelector('.transfer-sheet', { state: 'detached' });
+await openAdjust('Nu');
+await page.locator('.adjust-sheet button[type="submit"]').click();
+await waitText('.adjust-sheet .form-error', 'El saldo ya es ese');
+await page.locator('.adjust-sheet .icon-btn[aria-label="Cerrar"]').click();
+await page.waitForSelector('.adjust-sheet', { state: 'detached' });
+
+// 7. Respaldo JSON: transferencias, ajustes y método Nu
+let backup = await stored();
+assert.equal(backup.settings.accountTransfers.length, 2, 'dos transferencias en el respaldo');
+assert.equal(backup.settings.accountAdjustments.length, 2, 'dos ajustes en el respaldo');
+const nuTx = backup.transactions.find((t) => t.description === 'Pago cliente');
+assert.equal(nuTx.paymentMethod, 'nu');
+assert.equal(nuTx.amount, 150000);
+const lunchTx = backup.transactions.find((t) => t.description === 'Almuerzo');
+assert.equal(lunchTx.paymentMethod, 'efectivo');
+
+// 8. Excel: hoja Cuentas con saldos, transferencias y ajustes
+await gotoTab(page, 'Ajustes');
+await page.getByRole('button', { name: /Exportar a Excel/i }).click();
+await page.waitForSelector('.export-ready-sheet', { timeout: 15000 });
+const [xlsxDownload] = await Promise.all([
+  page.waitForEvent('download', { timeout: 15000 }),
+  page.locator('.export-ready-sheet a.btn').click(),
+]);
+const xlsxPath = `${SHOTS}/accounts.xlsx`;
+await xlsxDownload.saveAs(xlsxPath);
+await page.locator('.export-ready-sheet .icon-btn').click();
+await page.waitForSelector('.export-ready-sheet', { state: 'detached' });
+const wb = new ExcelJS.Workbook();
+await wb.xlsx.readFile(xlsxPath);
+assert.deepEqual(wb.worksheets.map((w) => w.name), ['Resumen', 'Movimientos', 'Uber', 'Mensual', 'Categorías', 'Monedas', 'Cuentas']);
+const sheetText = (ws) => {
+  const parts = [];
+  for (let r = 1; r <= ws.rowCount; r++) for (let c = 1; c <= ws.columnCount; c++) {
+    const v = ws.getCell(r, c).value;
+    if (typeof v === 'string') parts.push(v);
+  }
+  return parts.join(' | ');
+};
+const cuentasText = sheetText(wb.getWorksheet('Cuentas'));
+for (const expected of ['Efectivo', 'Nu', 'TOTAL EN FÍSICO (COP)', 'TOTAL EN CUENTAS (COP)', 'TOTAL GENERAL (COP)', 'Paso a Nu', 'Retiro a efectivo', 'Saldo inicial']) {
+  assert.ok(cuentasText.includes(expected), `hoja Cuentas debe incluir "${expected}"`);
+}
+const movText = sheetText(wb.getWorksheet('Movimientos'));
+assert.ok(movText.includes('Nu') && movText.includes('Pago cliente'), 'Movimientos incluye el ingreso por Nu');
+
+// 9. Persistencia tras recargar
+await page.reload({ waitUntil: 'networkidle' });
+await page.waitForSelector('.screen');
+await goAccounts();
+assert.ok((await accountCard('Efectivo').innerText()).includes('$ 160.000'), 'Efectivo persiste');
+assert.ok((await accountCard('Nu').innerText()).includes('$ 470.000'), 'Nu persiste');
+assert.ok((await text('.accounts-hero')).includes('$ 630.000'), 'total persiste');
+assert.ok((await text('.account-history-card')).includes('Transferencia Efectivo → Nu'), 'trazabilidad persiste');
+
+assert.deepEqual(errors, [], 'Errores de consola: ' + JSON.stringify(errors));
+console.log('errors:', errors);
+console.log(`✅ ACCOUNTS FLOW OK (${process.env.BROWSER === 'webkit' ? 'webkit' : 'chromium'})`);
+await browser.close();

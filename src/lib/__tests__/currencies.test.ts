@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { ExchangeRates } from '../../types'
+import type { ExchangeRates, Transaction } from '../../types'
 import {
   amountToInputValue,
+  conversionNote,
   convertCurrency,
+  convertTransaction,
   formatCurrency,
   formatRateLine,
   formatRateValue,
@@ -10,6 +12,7 @@ import {
   parseCurrencyAmount,
   rebaseAmountValue,
   roundMoney,
+  transactionsForView,
   unitRate,
 } from '../currencies'
 
@@ -69,5 +72,51 @@ describe('conversión entre monedas', () => {
     expect(formatRateValue(0.731707, 'USD')).toBe('US$ 0,7317')
     expect(formatRateValue(3427.8175, 'COP')).toBe('$ 3.427,82')
     expect(unitRate('COP', 'USD', RATES)).toBeCloseTo(0.00025, 8)
+  })
+})
+
+describe('conversión automática para la vista', () => {
+  const tx = (id: string, amount: number, currency: 'COP' | 'USD' | 'CAD'): Transaction => ({
+    id,
+    type: 'income',
+    amount,
+    currency,
+    date: '2026-12-26',
+    category: 'salario',
+    description: '',
+    paymentMethod: 'efectivo',
+    source: 'other',
+    createdAt: '2026-12-26T12:00:00.000Z',
+    updatedAt: '2026-12-26T12:00:00.000Z',
+  })
+  const txs = [tx('cop', 400000, 'COP'), tx('usd', 100, 'USD'), tx('cad', 50, 'CAD')]
+
+  it('filtra por moneda original y convierte a la moneda de visualización', () => {
+    const copToCad = transactionsForView(txs, 'COP', 'CAD', RATES)
+    expect(copToCad).toHaveLength(1)
+    expect(copToCad[0]).toMatchObject({ id: 'cop', currency: 'CAD', amount: 133.33 })
+
+    const usdToCop = transactionsForView(txs, 'USD', 'COP', RATES)
+    expect(usdToCop[0]).toMatchObject({ id: 'usd', currency: 'COP', amount: 400000 })
+
+    const cadToUsd = transactionsForView(txs, 'CAD', 'USD', RATES)
+    expect(cadToUsd[0]).toMatchObject({ id: 'cad', currency: 'USD', amount: 37.5 })
+  })
+
+  it('con "Todas" convierte todas las divisas a la moneda elegida', () => {
+    const allInUsd = transactionsForView(txs, 'ALL', 'USD', RATES)
+    expect(allInUsd.map((t) => t.amount)).toEqual([100, 100, 37.5])
+    expect(allInUsd.every((t) => t.currency === 'USD')).toBe(true)
+  })
+
+  it('no modifica el movimiento original si ya está en la moneda destino', () => {
+    const original = tx('usd', 100, 'USD')
+    expect(convertTransaction(original, 'USD', RATES)).toBe(original)
+  })
+
+  it('explica cuándo hay una conversión activa', () => {
+    expect(conversionNote('COP', 'CAD')).toBe('Movimientos en COP convertidos a CAD.')
+    expect(conversionNote('ALL', 'USD')).toBe('Todas las divisas convertidas a USD.')
+    expect(conversionNote('USD', 'USD')).toBeNull()
   })
 })

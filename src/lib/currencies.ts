@@ -1,5 +1,6 @@
 import type {
   CurrencyCode,
+  CurrencyFilter,
   ExchangeRates,
   Transaction,
   TxType,
@@ -197,6 +198,49 @@ export function convertTransactionAmount(
   rates: ExchangeRates,
 ): number {
   return convertCurrency(tx.amount, txCurrency(tx), to, rates)
+}
+
+/** Devuelve una copia del movimiento con su monto convertido a `to`. */
+export function convertTransaction(
+  tx: Transaction,
+  to: CurrencyCode,
+  rates: ExchangeRates,
+): Transaction {
+  const from = txCurrency(tx)
+  if (from === to) return tx
+  return {
+    ...tx,
+    amount: convertCurrency(tx.amount, from, to, rates),
+    currency: to,
+  }
+}
+
+/**
+ * Filtra los movimientos por su moneda original (o todos con 'ALL') y los
+ * convierte a la moneda de visualización elegida. Así se puede ver, por
+ * ejemplo, el dinero en COP convertido automáticamente a CAD.
+ */
+export function transactionsForView(
+  transactions: Transaction[],
+  filter: CurrencyFilter,
+  display: CurrencyCode,
+  rates: ExchangeRates,
+): Transaction[] {
+  const filtered =
+    filter === 'ALL'
+      ? transactions
+      : transactions.filter((tx) => txCurrency(tx) === filter)
+  return filtered.map((tx) => convertTransaction(tx, display, rates))
+}
+
+/** Texto corto para indicar si hay una conversión activa en la vista. */
+export function conversionNote(
+  filter: CurrencyFilter,
+  display: CurrencyCode,
+): string | null {
+  if (filter === 'ALL') return `Todas las divisas convertidas a ${display}.`
+  if (filter !== display) return `Movimientos en ${filter} convertidos a ${display}.`
+  return null
 }
 
 /** Formatea una tasa unitaria con la precisión necesaria (ej. 1 COP = US$ 0,000244). */

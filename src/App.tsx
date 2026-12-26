@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FileUp as FileUpIcon, Trash2 as TrashIcon, User, WifiOff } from 'lucide-react'
 import type {
+  AccountAdjustment,
+  AccountTransfer,
   CurrencyCode,
+  CurrencyFilter,
   CustomCategory,
   ExchangeRates,
   QuickAddKind,
@@ -53,6 +56,7 @@ import { BottomNav, Sidebar } from './components/Navigation'
 import { QuickAddSheet } from './components/QuickAddSheet'
 import { Toast } from './components/Toast'
 import { TransactionSheet } from './components/TransactionSheet'
+import { AccountsScreen } from './screens/AccountsScreen'
 import { Dashboard } from './screens/Dashboard'
 import { Insights } from './screens/Insights'
 import { Movements } from './screens/Movements'
@@ -65,18 +69,36 @@ interface TxFormState {
 }
 
 const CURRENCY_STORAGE_KEY = 'ruta.currency.v1'
+const DISPLAY_CURRENCY_STORAGE_KEY = 'ruta.displayCurrency.v1'
 
-function readStoredCurrency(): CurrencyCode {
+function readStoredFilterCurrency(): CurrencyFilter {
   try {
-    return normalizeCurrency(window.localStorage.getItem(CURRENCY_STORAGE_KEY))
+    const raw = window.localStorage.getItem(CURRENCY_STORAGE_KEY)
+    return raw === 'ALL' ? 'ALL' : normalizeCurrency(raw)
   } catch {
     return 'COP'
   }
 }
 
-function storeCurrency(currency: CurrencyCode): void {
+function storeFilterCurrency(currency: CurrencyFilter): void {
   try {
     window.localStorage.setItem(CURRENCY_STORAGE_KEY, currency)
+  } catch {
+    // sin almacenamiento: se mantiene en memoria
+  }
+}
+
+function readStoredDisplayCurrency(): CurrencyCode {
+  try {
+    return normalizeCurrency(window.localStorage.getItem(DISPLAY_CURRENCY_STORAGE_KEY))
+  } catch {
+    return 'COP'
+  }
+}
+
+function storeDisplayCurrency(currency: CurrencyCode): void {
+  try {
+    window.localStorage.setItem(DISPLAY_CURRENCY_STORAGE_KEY, currency)
   } catch {
     // sin almacenamiento: se mantiene en memoria
   }
@@ -117,7 +139,12 @@ export default function App() {
   const [loaded, setLoaded] = useState(false)
   const [tab, setTab] = useState<Tab>('home')
   const [month, setMonth] = useState(currentMonthKey())
-  const [currency, setCurrency] = useState<CurrencyCode>(() => readStoredCurrency())
+  const [filterCurrency, setFilterCurrency] = useState<CurrencyFilter>(() =>
+    readStoredFilterCurrency(),
+  )
+  const [displayCurrency, setDisplayCurrency] = useState<CurrencyCode>(() =>
+    readStoredDisplayCurrency(),
+  )
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [settings, setSettings] = useState<Settings>({ ...DEFAULT_SETTINGS })
   const [storage, setStorage] = useState<StorageInfo>({
@@ -288,16 +315,29 @@ export default function App() {
       setQuickAddOpen(false)
       formSeq.current += 1
       setTxForm({
-        seed: { ...seedForKind(kind), currency },
+        seed: {
+          ...seedForKind(kind),
+          currency: filterCurrency === 'ALL' ? displayCurrency : filterCurrency,
+        },
         formKey: formSeq.current,
       })
     },
-    [currency],
+    [filterCurrency, displayCurrency],
   )
 
-  const handleCurrencyChange = useCallback((next: CurrencyCode) => {
-    setCurrency(next)
-    storeCurrency(next)
+  const handleFilterCurrencyChange = useCallback((next: CurrencyFilter) => {
+    setFilterCurrency(next)
+    storeFilterCurrency(next)
+    // Al elegir una moneda concreta, se muestra primero en su moneda nativa.
+    if (next !== 'ALL') {
+      setDisplayCurrency(next)
+      storeDisplayCurrency(next)
+    }
+  }, [])
+
+  const handleDisplayCurrencyChange = useCallback((next: CurrencyCode) => {
+    setDisplayCurrency(next)
+    storeDisplayCurrency(next)
   }, [])
 
   const openEdit = useCallback((tx: Transaction) => {
@@ -315,9 +355,15 @@ export default function App() {
       const res = await commit(next)
       if (!(res.idbOk || res.localOk)) return
       setMonth(monthKeyOf(tx.date))
-      if (tx.currency && tx.currency !== currency) {
-        setCurrency(tx.currency)
-        storeCurrency(tx.currency)
+      if (tx.currency) {
+        if (filterCurrency !== tx.currency) {
+          setFilterCurrency(tx.currency)
+          storeFilterCurrency(tx.currency)
+        }
+        if (displayCurrency !== tx.currency) {
+          setDisplayCurrency(tx.currency)
+          storeDisplayCurrency(tx.currency)
+        }
       }
       if (exists) {
         showToast('Movimiento actualizado')
@@ -327,7 +373,7 @@ export default function App() {
         showToast('Gasto registrado')
       }
     },
-    [commit, showToast, currency],
+    [commit, showToast, filterCurrency, displayCurrency],
   )
 
   const restoreDeleted = useCallback(
@@ -528,6 +574,48 @@ export default function App() {
     if (stale) void refreshRates({ silent: true })
   }, [tab, loaded, online, refreshRates])
 
+  const handleAddTransfer = useCallback(
+    async (input: Omit<AccountTransfer, 'id' | 'createdAt'>): Promise<boolean> => {
+      const current = settingsRef.current
+      const transfer: AccountTransfer = {
+        ...input,
+        id: `tr_${newId()}`,
+        createdAt: new Date().toISOString(),
+      }
+      const res = await commit(txsRef.current, {
+        ...current,
+        accountTransfers: [...current.accountTransfers, transfer],
+      })
+      if (res.idbOk || res.localOk) {
+        showToast('Transferencia registrada')
+        return true
+      }
+      return false
+    },
+    [commit, showToast],
+  )
+
+  const handleAddAdjustment = useCallback(
+    async (input: Omit<AccountAdjustment, 'id' | 'createdAt'>): Promise<boolean> => {
+      const current = settingsRef.current
+      const adjustment: AccountAdjustment = {
+        ...input,
+        id: `adj_${newId()}`,
+        createdAt: new Date().toISOString(),
+      }
+      const res = await commit(txsRef.current, {
+        ...current,
+        accountAdjustments: [...current.accountAdjustments, adjustment],
+      })
+      if (res.idbOk || res.localOk) {
+        showToast('Saldo ajustado')
+        return true
+      }
+      return false
+    },
+    [commit, showToast],
+  )
+
   const revokeExcelUrl = useCallback(() => {
     if (excelUrlRef.current) {
       URL.revokeObjectURL(excelUrlRef.current)
@@ -664,8 +752,10 @@ export default function App() {
     const res = await commit([], { ...DEFAULT_SETTINGS })
     if (!(res.idbOk || res.localOk)) return
     setMonth(currentMonthKey())
-    setCurrency('COP')
-    storeCurrency('COP')
+    setFilterCurrency('COP')
+    storeFilterCurrency('COP')
+    setDisplayCurrency('COP')
+    storeDisplayCurrency('COP')
     showToast('Todos los datos fueron borrados de este dispositivo.', { tone: 'info' })
   }, [commit, showToast])
 
@@ -727,8 +817,10 @@ export default function App() {
               transactions={transactions}
               settings={settings}
               month={month}
-              currency={currency}
-              onCurrencyChange={handleCurrencyChange}
+              filterCurrency={filterCurrency}
+              displayCurrency={displayCurrency}
+              onFilterCurrencyChange={handleFilterCurrencyChange}
+              onDisplayCurrencyChange={handleDisplayCurrencyChange}
               onMonthChange={setMonth}
               onOpenMonthPicker={openMonthPicker}
               onQuickAdd={startNew}
@@ -740,12 +832,26 @@ export default function App() {
             <Movements
               transactions={transactions}
               customCategories={settings.customCategories}
+              rates={settings.exchangeRates}
               month={month}
-              currency={currency}
-              onCurrencyChange={handleCurrencyChange}
+              filterCurrency={filterCurrency}
+              displayCurrency={displayCurrency}
+              onFilterCurrencyChange={handleFilterCurrencyChange}
+              onDisplayCurrencyChange={handleDisplayCurrencyChange}
               onMonthChange={setMonth}
               onOpenMonthPicker={openMonthPicker}
               onEdit={openEdit}
+              onOpenQuickAdd={openQuickAdd}
+            />
+          ) : null}
+          {tab === 'accounts' ? (
+            <AccountsScreen
+              transactions={transactions}
+              settings={settings}
+              displayCurrency={displayCurrency}
+              onDisplayCurrencyChange={handleDisplayCurrencyChange}
+              onAddTransfer={handleAddTransfer}
+              onAddAdjustment={handleAddAdjustment}
               onOpenQuickAdd={openQuickAdd}
             />
           ) : null}
@@ -754,8 +860,10 @@ export default function App() {
               transactions={transactions}
               settings={settings}
               month={month}
-              currency={currency}
-              onCurrencyChange={handleCurrencyChange}
+              filterCurrency={filterCurrency}
+              displayCurrency={displayCurrency}
+              onFilterCurrencyChange={handleFilterCurrencyChange}
+              onDisplayCurrencyChange={handleDisplayCurrencyChange}
               onMonthChange={setMonth}
               onOpenMonthPicker={openMonthPicker}
               onOpenQuickAdd={openQuickAdd}

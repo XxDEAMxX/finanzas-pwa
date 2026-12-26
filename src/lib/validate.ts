@@ -1,4 +1,6 @@
 import type {
+  AccountAdjustment,
+  AccountTransfer,
   BackupFile,
   CurrencyCode,
   CustomCategory,
@@ -19,10 +21,12 @@ import {
 } from './categories'
 import {
   DEFAULT_EXCHANGE_RATES,
+  isCurrencyCode,
   normalizeCurrency,
   roundMoney,
   roundRate,
 } from './currencies'
+import { isAccountId } from './accounts'
 import { isValidDateKey, todayKey } from './dates'
 
 export const THEME_NAMES: ThemeName[] = ['light', 'dark', 'pink']
@@ -40,6 +44,8 @@ export const DEFAULT_SETTINGS: Settings = {
   exchangeRates: { ...DEFAULT_EXCHANGE_RATES },
   exchangeRatesUpdatedAt: null,
   exchangeRatesSource: null,
+  accountTransfers: [],
+  accountAdjustments: [],
 }
 
 export const MAX_CUSTOM_CATEGORIES = 80
@@ -118,6 +124,70 @@ export function normalizeExchangeRates(raw: unknown): ExchangeRates {
   }
 }
 
+export function normalizeAccountTransfers(raw: unknown): AccountTransfer[] {
+  if (!Array.isArray(raw)) return []
+  const result: AccountTransfer[] = []
+  const ids = new Set<string>()
+  for (const item of raw) {
+    if (!isRecord(item)) continue
+    if (!isAccountId(item.fromAccountId) || !isAccountId(item.toAccountId)) continue
+    if (item.fromAccountId === item.toAccountId) continue
+    if (!isCurrencyCode(item.currency)) continue
+    const amountRaw = typeof item.amount === 'string' ? Number(item.amount) : item.amount
+    if (typeof amountRaw !== 'number' || !Number.isFinite(amountRaw)) continue
+    const amount = roundMoney(amountRaw, item.currency)
+    if (amount <= 0 || amount > 9_999_999_999) continue
+    if (!isValidDateKey(item.date)) continue
+    let id = typeof item.id === 'string' ? item.id.trim().slice(0, 80) : ''
+    if (!id) id = `tr_${newId()}`
+    else if (ids.has(id) || !id.startsWith('tr_')) continue
+    ids.add(id)
+    result.push({
+      id,
+      fromAccountId: item.fromAccountId,
+      toAccountId: item.toAccountId,
+      amount,
+      currency: item.currency,
+      date: item.date,
+      note: typeof item.note === 'string' ? item.note.trim().slice(0, 120) : '',
+      createdAt: cleanIsoDate(item.createdAt, new Date().toISOString()),
+    })
+    if (result.length >= 5000) break
+  }
+  return result
+}
+
+export function normalizeAccountAdjustments(raw: unknown): AccountAdjustment[] {
+  if (!Array.isArray(raw)) return []
+  const result: AccountAdjustment[] = []
+  const ids = new Set<string>()
+  for (const item of raw) {
+    if (!isRecord(item)) continue
+    if (!isAccountId(item.accountId)) continue
+    if (!isCurrencyCode(item.currency)) continue
+    const amountRaw = typeof item.amount === 'string' ? Number(item.amount) : item.amount
+    if (typeof amountRaw !== 'number' || !Number.isFinite(amountRaw)) continue
+    const amount = roundMoney(amountRaw, item.currency)
+    if (amount === 0 || Math.abs(amount) > 9_999_999_999) continue
+    if (!isValidDateKey(item.date)) continue
+    let id = typeof item.id === 'string' ? item.id.trim().slice(0, 80) : ''
+    if (!id) id = `adj_${newId()}`
+    else if (ids.has(id) || !id.startsWith('adj_')) continue
+    ids.add(id)
+    result.push({
+      id,
+      accountId: item.accountId,
+      amount,
+      currency: item.currency,
+      date: item.date,
+      note: typeof item.note === 'string' ? item.note.trim().slice(0, 120) : '',
+      createdAt: cleanIsoDate(item.createdAt, new Date().toISOString()),
+    })
+    if (result.length >= 5000) break
+  }
+  return result
+}
+
 export function normalizeSettings(raw: unknown): Settings {
   if (!isRecord(raw)) return { ...DEFAULT_SETTINGS }
   const userName =
@@ -140,6 +210,8 @@ export function normalizeSettings(raw: unknown): Settings {
     typeof raw.exchangeRatesSource === 'string' && raw.exchangeRatesSource.trim()
       ? raw.exchangeRatesSource.trim().slice(0, 80)
       : null
+  const accountTransfers = normalizeAccountTransfers(raw.accountTransfers)
+  const accountAdjustments = normalizeAccountAdjustments(raw.accountAdjustments)
   return {
     userName,
     monthlyBudget,
@@ -149,6 +221,8 @@ export function normalizeSettings(raw: unknown): Settings {
     exchangeRates,
     exchangeRatesUpdatedAt,
     exchangeRatesSource,
+    accountTransfers,
+    accountAdjustments,
   }
 }
 
