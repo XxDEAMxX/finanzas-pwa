@@ -758,7 +758,7 @@ export function SettingsScreen({
         </section>
 
         <footer className="settings-footer">
-          <span>Ruta 1.13.0</span>
+          <span>Ruta 1.13.1</span>
         </footer>
       </div>
 

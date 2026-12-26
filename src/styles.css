@@ -827,8 +827,9 @@ p {
 .month-toolbar-right {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
   gap: 8px;
-  margin-left: auto;
 }
 
 .month-aside {
