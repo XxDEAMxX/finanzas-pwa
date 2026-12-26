@@ -141,6 +141,10 @@ await page.locator('#converter-to').selectOption('USD');
 await page.locator('#converter-amount-input').fill('400000');
 await page.waitForTimeout(150);
 assert.ok((await text('.converter-result')).includes('US$ 100,00'), '400.000 COP = 100 USD: ' + (await text('.converter-result')));
+assert.equal(await text('.converter-amount .amount-symbol'), '$', 'el input del convertidor usa solo $');
+await page.locator('#converter-from').selectOption('CAD');
+await page.waitForTimeout(150);
+assert.equal(await text('.converter-amount .amount-symbol'), '$', 'el input del convertidor usa solo $ también en CAD');
 
 // 4. Editar tasas de cambio manualmente
 await page.locator('.converter-edit-rates').click();

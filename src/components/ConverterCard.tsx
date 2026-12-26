@@ -222,7 +222,7 @@ export function ConverterCard({
             onChange={setConvAmount}
             ariaLabel="Monto a convertir"
             decimals={convFrom === 'COP' ? 0 : 2}
-            symbol={currencyMeta(convFrom).symbol}
+            symbol="$"
           />
         </div>
 
