@@ -10,6 +10,7 @@ import type {
 import { getMonthTransactions, sortTransactionsDesc, summarize } from '../lib/calc'
 import { monthLabel, monthLabelCapitalized } from '../lib/dates'
 import { conversionNote, formatCurrency, transactionsForView } from '../lib/currencies'
+import { accountBalances, accountTotals } from '../lib/accounts'
 import { formatPercent, pluralize } from '../lib/format'
 import { MonthToolbar } from '../components/MonthNav'
 import { TxRow } from '../components/TxRow'
@@ -64,6 +65,15 @@ export function Dashboard({
   const monthTx = getMonthTransactions(viewTxs, month)
   const summary = summarize(monthTx, month)
   const note = conversionNote(filterCurrency, displayCurrency)
+  const moneyTotals = accountTotals(
+    accountBalances(
+      transactions,
+      settings.accountTransfers,
+      settings.accountAdjustments,
+    ),
+    displayCurrency,
+    settings.exchangeRates,
+  )
   const recent = sortTransactionsDesc(monthTx).slice(0, 6)
   const balanceClass =
     summary.balance > 0 ? 'is-positive' : summary.balance < 0 ? 'is-negative' : ''
@@ -216,6 +226,43 @@ export function Dashboard({
                     {summary.income > 0 ? formatPercent(summary.savingsRate, 0) : '—'}
                   </strong>
                 </div>
+              </div>
+            </section>
+
+            <section className="card home-money-card area-money" aria-labelledby="home-money-title">
+              <div className="card-head">
+                <div>
+                  <h2 id="home-money-title" className="card-title">
+                    <span className="title-icon">
+                      <Wallet size={17} aria-hidden="true" />
+                    </span>
+                    Dinero total
+                  </h2>
+                  <p className="card-sub">
+                    Todo tu dinero en las diferentes divisas, convertido a {displayCurrency}.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="text-btn"
+                  onClick={() => onNavigate('accounts')}
+                >
+                  Ver cuentas
+                  <ArrowRight size={14} aria-hidden="true" />
+                </button>
+              </div>
+              <div className="home-money-total">
+                {formatCurrency(moneyTotals.totalDisplay, displayCurrency)}
+              </div>
+              <div className="home-money-split">
+                <span>
+                  En físico:{' '}
+                  <strong>{formatCurrency(moneyTotals.cashDisplay, displayCurrency)}</strong>
+                </span>
+                <span>
+                  En cuentas:{' '}
+                  <strong>{formatCurrency(moneyTotals.accountsDisplay, displayCurrency)}</strong>
+                </span>
               </div>
             </section>
 

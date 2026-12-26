@@ -157,6 +157,21 @@ assert.ok((await accountCard('Nu').innerText()).includes('$ 470.000'), 'Nu tras 
 assert.ok((await text('.accounts-hero')).includes('$ 630.000'), 'total sigue igual tras transferencias');
 splitText = await text('.accounts-split');
 assert.ok(splitText.includes('$ 160.000') && splitText.includes('$ 470.000'), 'físico vs cuentas tras transferencias: ' + splitText);
+// 4b. Inicio: dinero total de todas las divisas convertido a la moneda elegida
+await gotoTab(page, 'Inicio');
+await page.getByLabel('Ver montos en').selectOption('USD');
+await page.waitForTimeout(300);
+let moneyCard = await text('.home-money-card');
+assert.ok(moneyCard.includes('US$ 157,50'), 'dinero total en USD: ' + moneyCard);
+assert.ok(moneyCard.includes('En físico: US$ 40,00') && moneyCard.includes('En cuentas: US$ 117,50'), 'físico vs cuentas en USD: ' + moneyCard);
+await page.getByLabel('Ver montos en').selectOption('CAD');
+await page.waitForTimeout(300);
+moneyCard = await text('.home-money-card');
+assert.ok(moneyCard.includes('CA$ 217,24'), 'dinero total en CAD: ' + moneyCard);
+await page.getByLabel('Ver montos en').selectOption('COP');
+await page.waitForTimeout(200);
+await goAccounts();
+
 await page.evaluate(() => window.scrollTo(0, 0));
 await page.waitForTimeout(200);
 await page.screenshot({ path: `${SHOTS}/accounts-top.png` });

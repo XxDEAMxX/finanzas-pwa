@@ -206,6 +206,12 @@ await displaySelect().selectOption('USD');
 await page.waitForTimeout(200);
 assert.ok((await text('.hero-amount')).includes('US$ 170,37'), 'total de todas las divisas en USD: ' + (await text('.hero-amount')));
 assert.ok((await text('.conversion-note')).includes('Todas las divisas convertidas a USD.'), 'nota de todas las divisas');
+const noOverlap = await page.evaluate(() => {
+  const toolbar = document.querySelector('.month-toolbar')?.getBoundingClientRect();
+  const note = document.querySelector('.conversion-note')?.getBoundingClientRect();
+  return toolbar && note ? toolbar.bottom <= note.top + 0.5 : true;
+});
+assert.equal(noOverlap, true, 'la nota de conversión no se superpone al selector en móvil');
 await page.screenshot({ path: `${SHOTS}/home-converted.png` });
 
 // Movimientos separados por moneda y también convertidos automáticamente

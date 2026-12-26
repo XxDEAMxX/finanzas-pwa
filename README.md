@@ -13,6 +13,7 @@ App web instalable (PWA) para llevar tu contabilidad personal: **gastos, ingreso
 - **Categorías personalizadas:** las categorías por defecto se conservan y puedes crear las tuyas propias (nombre, tipo gasto/ingreso, ícono y color), editarlas o eliminarlas desde **Ajustes → Categorías**. Se guardan con tus datos y se incluyen en las copias de seguridad.
 - **Tres monedas (COP, USD y CAD):** registra cada movimiento en su moneda y consulta tus finanzas por separado en Inicio, Movimientos y Análisis con el selector de moneda. Los montos en dólares admiten centavos.
 - **Cuentas y plataformas:** lleva cuánto dinero tienes en **Efectivo** (físico) y en tus cuentas (**Nu**, Nequi, Daviplata, Banco y Otro). Cada ingreso o gasto se asigna a la cuenta según su método de pago, y puedes **mover dinero entre cuentas** (por ejemplo, de efectivo a Nu o viceversa) con trazabilidad de todos los movimientos.
+- **Dinero total en la divisa que elijas:** en **Inicio** y en **Cuentas** ves una tarjeta **Dinero total** que suma todo tu dinero en COP, USD y CAD y lo convierte automáticamente a la moneda que selecciones en **Ver en** (COP, USD o CAD).
 - **Convertidor de monedas en Ajustes:** calcula equivalencias entre COP, USD y CAD con tasas de cambio que se **actualizan automáticamente desde una fuente pública** cuando hay conexión. Si no hay conexión, se usan las últimas tasas guardadas. También puedes editarlas manualmente.
 - **Registrar en segundos** tus ingresos (Uber, salario, negocio, ventas, bonos, propinas, préstamos, regalos u otros) y tus gastos personales o del trabajo.
 - **Uber como una categoría más (opcional), pensada para registrar viaje por viaje:** cada ingreso que guardes en la categoría **Uber** cuenta automáticamente como **un viaje**. No tienes que escribir número de viajes ni horas. Ruta calcula ingresos de Uber, gastos de trabajo, **ganancia real** (ingresos de Uber − gastos de trabajo), número de viajes, promedio por viaje y margen real. Si no usas Uber, la app funciona igual de completa.
@@ -43,7 +44,7 @@ App web instalable (PWA) para llevar tu contabilidad personal: **gastos, ingreso
 
 - **Cuentas fijas:** **Efectivo** (dinero en físico), **Nu**, **Nequi**, **Daviplata**, **Banco** y **Otro**. No hay que crear cuentas ni bolsillos.
 - **Método de pago = cuenta:** en el formulario de ingreso o gasto elige **Efectivo, Nu, Nequi, Daviplata, Transferencia, Tarjeta u Otro**. Ruta asigna el movimiento a la cuenta correspondiente y actualiza su saldo automáticamente. **Nu** ya está disponible como opción para recibir dinero o pagar.
-- **Saldos reales:** en **Cuentas** ves el **dinero total**, cuánto tienes **en físico** y cuánto **en cuentas**, con totales por divisa (COP, USD y CAD) y convertidos a la moneda que elijas.
+- **Saldos reales:** en **Cuentas** ves el **dinero total**, cuánto tienes **en físico** y cuánto **en cuentas**, con totales por divisa (COP, USD y CAD) y convertidos a la moneda que elijas. En **Inicio** también aparece la tarjeta **Dinero total** con todo tu dinero convertido a la moneda seleccionada en **Ver en**.
 - **Ajustar saldo:** si el saldo de una cuenta no coincide con la realidad, toca **Ajustar saldo**, escribe el saldo real y Ruta registra la diferencia como un ajuste en la trazabilidad.
 - **Transferir dinero:** toca **Transferir** en una cuenta, elige desde/hacia (por ejemplo, Efectivo → Nu), la moneda, el monto, la fecha y una nota. Las transferencias **no son ingresos ni gastos**: solo mueven dinero entre cuentas y no cambian el total general.
 - **Trazabilidad:** la sección **Trazabilidad de movimientos** lista ingresos, gastos, transferencias y ajustes que afectan tus cuentas, con filtro por cuenta y montos firmados (+ entra, − sale).
@@ -255,7 +256,7 @@ Los scripts guardan capturas y archivos de prueba en `/tmp/ruta-shots`. En una m
 - Flujo de temas (Claro, Oscuro, Rosa; persistencia, respaldo/restauración y formulario sin guardar): superado en Chromium y WebKit.
 - Flujo de categorías personalizadas (crear, usar, editar, Excel, eliminar en uso y restaurar respaldo): superado en Chromium y WebKit.
 - Flujo de monedas (finanzas separadas por COP/USD/CAD, convertidor en Ajustes, actualización automática de tasas, respaldo sin conexión, Excel y persistencia; sin módulo de Ahorros): superado en Chromium y WebKit.
-- Flujo de cuentas y transferencias (Efectivo, Nu, Nequi, Daviplata, Banco y Otro; ajustes de saldo; ingresos/gastos por cuenta; transferencias efectivo ↔ Nu; trazabilidad; respaldo y Excel): superado en Chromium y WebKit.
+- Flujo de cuentas y transferencias (Efectivo, Nu, Nequi, Daviplata, Banco y Otro; ajustes de saldo; ingresos/gastos por cuenta; transferencias efectivo ↔ Nu; trazabilidad; dinero total convertido en Inicio; respaldo y Excel): superado en Chromium y WebKit.
 - Lighthouse (versión de producción): **Performance 99, Accessibility 100, Best Practices 100**.
 - Archivo Excel validado con ExcelJS: 7 hojas, valores correctos, filtros, fórmulas de totales, totales separados por moneda, saldos por cuenta y formatos de moneda/porcentaje.
 
