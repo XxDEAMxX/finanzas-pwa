@@ -14,13 +14,13 @@ export interface MonthSummary {
   otherIncome: number
   workExpenses: number
   personalExpenses: number
-  /** Ingresos Uber Moto menos gastos de trabajo. */
+  /** Ingresos de Uber menos gastos de trabajo. */
   uberRealProfit: number
   uberTrips: number
   uberHours: number
-  /** Ingreso Uber promedio por viaje (0 si no hay viajes). */
+  /** Ingreso de Uber promedio por viaje (0 si no hay viajes). */
   uberPerTrip: number
-  /** Ingreso Uber promedio por hora (0 si no hay horas). */
+  /** Ingreso de Uber promedio por hora (0 si no hay horas). */
   uberPerHour: number
   /** (Balance / Ingresos) * 100. */
   savingsRate: number
@@ -246,10 +246,10 @@ export function categoryMonthRows(transactions: Transaction[]): CategoryMonthRow
         const domain =
           type === 'income'
             ? t.category.source === 'uber'
-              ? 'Uber Moto'
+              ? 'Uber'
               : 'Otro ingreso'
             : t.category.scope === 'work'
-              ? 'Trabajo · Uber Moto'
+              ? 'Trabajo · Uber'
               : 'Personal'
         rows.push({
           month,

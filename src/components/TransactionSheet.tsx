@@ -7,7 +7,6 @@ import {
   type FormEvent,
 } from 'react'
 import {
-  Bike,
   Briefcase,
   Check,
   CircleAlert,
@@ -15,12 +14,10 @@ import {
   TrendingDown,
   TrendingUp,
   User,
-  Wallet,
   X,
 } from 'lucide-react'
 import type {
   ExpenseScope,
-  IncomeSource,
   PaymentMethod,
   Transaction,
   TxFormSeed,
@@ -51,8 +48,8 @@ interface TransactionSheetProps {
   onClose: () => void
 }
 
-function paymentFor(type: TxType, source: IncomeSource): PaymentMethod {
-  if (type === 'income' && source === 'uber') return 'transferencia'
+function paymentFor(type: TxType, isUber: boolean): PaymentMethod {
+  if (type === 'income' && isUber) return 'transferencia'
   return 'efectivo'
 }
 
@@ -81,7 +78,6 @@ export function TransactionSheet({
       const cat = resolveCategoryForTransaction(initial)
       return {
         type: initial.type,
-        source: initial.source ?? 'other',
         scope: initial.scope ?? 'personal',
         category: cat.id,
         amount: String(initial.amount),
@@ -93,29 +89,27 @@ export function TransactionSheet({
       }
     }
     const type: TxType = seed?.type ?? 'expense'
-    const source: IncomeSource = seed?.source ?? 'uber'
     const scope: ExpenseScope = seed?.scope ?? 'personal'
-    const allowed = categoriesFor({ type, source, scope })
+    const allowed = categoriesFor({ type, scope })
     const category =
       seed?.category && allowed.some((c) => c.id === seed.category)
         ? seed.category
-        : defaultCategoryId({ type, source, scope })
+        : defaultCategoryId({ type, scope, source: seed?.source })
     return {
       type,
-      source,
       scope,
       category,
       amount: '',
       date: seed?.date ?? todayKey(),
       description: '',
-      paymentMethod: seed?.paymentMethod ?? paymentFor(type, source),
+      paymentMethod:
+        seed?.paymentMethod ?? paymentFor(type, category === 'uber_viajes'),
       trips: '',
       hours: '',
     }
   }, [initial, seed])
 
   const [type, setType] = useState<TxType>(initialValues.type)
-  const [source, setSource] = useState<IncomeSource>(initialValues.source)
   const [scope, setScope] = useState<ExpenseScope>(initialValues.scope)
   const [category, setCategory] = useState(initialValues.category)
   const [amount, setAmount] = useState(initialValues.amount)
@@ -129,11 +123,8 @@ export function TransactionSheet({
   const [error, setError] = useState<string | null>(null)
   const [invalidField, setInvalidField] = useState<string | null>(null)
 
-  const categories = useMemo(
-    () => categoriesFor({ type, source, scope }),
-    [type, source, scope],
-  )
-  const isUber = type === 'income' && source === 'uber'
+  const categories = useMemo(() => categoriesFor({ type, scope }), [type, scope])
+  const isUber = type === 'income' && category === 'uber_viajes'
   const editing = Boolean(initial)
 
   const clearError = () => {
@@ -146,24 +137,14 @@ export function TransactionSheet({
     clearError()
     setType(next)
     if (next === 'income') {
-      setSource('uber')
       setScope('personal')
-      setCategory(defaultCategoryId({ type: 'income', source: 'uber' }))
-      setPaymentMethod('transferencia')
+      setCategory('otros_ingresos')
+      setPaymentMethod('efectivo')
     } else {
-      setSource('other')
       setScope('personal')
       setCategory(defaultCategoryId({ type: 'expense', scope: 'personal' }))
       setPaymentMethod('efectivo')
     }
-  }
-
-  const handleSourceChange = (next: IncomeSource) => {
-    if (next === source) return
-    clearError()
-    setSource(next)
-    setCategory(defaultCategoryId({ type: 'income', source: next }))
-    setPaymentMethod(paymentFor('income', next))
   }
 
   const handleScopeChange = (next: ExpenseScope) => {
@@ -210,10 +191,10 @@ export function TransactionSheet({
       hoursNumber = Math.round(parsedHours * 100) / 100
     }
 
-    const allowed = categoriesFor({ type, source, scope })
+    const allowed = categoriesFor({ type, scope })
     const finalCategory = allowed.some((c) => c.id === category)
       ? category
-      : defaultCategoryId({ type, source, scope })
+      : defaultCategoryId({ type, scope })
     const now = new Date().toISOString()
 
     const tx: Transaction = {
@@ -228,8 +209,8 @@ export function TransactionSheet({
       updatedAt: now,
     }
     if (type === 'income') {
-      tx.source = source
-      if (source === 'uber') {
+      tx.source = isUber ? 'uber' : 'other'
+      if (isUber) {
         if (tripsNumber !== undefined) tx.trips = tripsNumber
         if (hoursNumber !== undefined) tx.hours = hoursNumber
       }
@@ -243,7 +224,7 @@ export function TransactionSheet({
     ? 'Guardar cambios'
     : type === 'income'
       ? isUber
-        ? 'Guardar ingreso Uber Moto'
+        ? 'Guardar ingreso de Uber'
         : 'Guardar ingreso'
       : 'Guardar gasto'
 
@@ -310,61 +291,42 @@ export function TransactionSheet({
             </p>
           </div>
 
-          <div className="form-block">
-            <span className="field-label" id={`${baseId}-origin`}>
-              {type === 'income' ? '¿De dónde viene?' : '¿Para qué fue?'}
-            </span>
-            {type === 'income' ? (
-              <div className="segmented segmented-origin" role="group" aria-labelledby={`${baseId}-origin`}>
+          {type === 'expense' ? (
+            <div className="form-block">
+              <span className="field-label" id={`${baseId}-origin`}>
+                ¿Para qué fue?
+              </span>
+              <div
+                className="segmented segmented-origin"
+                role="group"
+                aria-labelledby={`${baseId}-origin`}
+              >
                 <button
                   type="button"
-                  className={`seg-btn ${source === 'uber' ? 'is-active is-uber' : ''}`.trim()}
-                  onClick={() => handleSourceChange('uber')}
-                  aria-pressed={source === 'uber'}
+                  className={`seg-btn ${scope === 'personal' ? 'is-active is-dark' : ''}`.trim()}
+                  onClick={() => handleScopeChange('personal')}
+                  aria-pressed={scope === 'personal'}
                 >
-                  <Bike size={17} aria-hidden="true" />
-                  Uber Moto
+                  <User size={16} aria-hidden="true" />
+                  Personal
                 </button>
                 <button
                   type="button"
-                  className={`seg-btn ${source === 'other' ? 'is-active is-income' : ''}`.trim()}
-                  onClick={() => handleSourceChange('other')}
-                  aria-pressed={source === 'other'}
+                  className={`seg-btn ${scope === 'work' ? 'is-active is-dark' : ''}`.trim()}
+                  onClick={() => handleScopeChange('work')}
+                  aria-pressed={scope === 'work'}
                 >
-                  <Wallet size={17} aria-hidden="true" />
-                  Otro ingreso
+                  <Briefcase size={16} aria-hidden="true" />
+                  Trabajo Uber
                 </button>
               </div>
-            ) : (
-              <>
-                <div className="segmented segmented-origin" role="group" aria-labelledby={`${baseId}-origin`}>
-                  <button
-                    type="button"
-                    className={`seg-btn ${scope === 'personal' ? 'is-active is-dark' : ''}`.trim()}
-                    onClick={() => handleScopeChange('personal')}
-                    aria-pressed={scope === 'personal'}
-                  >
-                    <User size={16} aria-hidden="true" />
-                    Personal
-                  </button>
-                  <button
-                    type="button"
-                    className={`seg-btn ${scope === 'work' ? 'is-active is-dark' : ''}`.trim()}
-                    onClick={() => handleScopeChange('work')}
-                    aria-pressed={scope === 'work'}
-                  >
-                    <Briefcase size={16} aria-hidden="true" />
-                    Trabajo Uber Moto
-                  </button>
-                </div>
-                {scope === 'work' ? (
-                  <p className="field-hint field-hint-tight">
-                    Se resta de tus ingresos Uber Moto para calcular tu ganancia real.
-                  </p>
-                ) : null}
-              </>
-            )}
-          </div>
+              {scope === 'work' ? (
+                <p className="field-hint field-hint-tight">
+                  Se descuenta de tus ingresos de Uber para calcular tu ganancia real.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
 
           <div className="form-block">
             <span className="field-label" id={`${baseId}-category`}>

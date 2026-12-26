@@ -38,7 +38,7 @@ interface BrandProps {
 
 export function Brand({
   compact = false,
-  subtitle = 'Finanzas Uber Moto',
+  subtitle = 'Finanzas personales',
   markSize = 42,
 }: BrandProps) {
   return (

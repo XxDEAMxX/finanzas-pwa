@@ -51,7 +51,7 @@ function tx(partial: Partial<Transaction> & Pick<Transaction, 'id' | 'type' | 'a
 const SAMPLE: Transaction[] = [
   tx({ id: 'u1', type: 'income', amount: 185000, date: '2026-12-23', source: 'uber', category: 'uber_viajes', trips: 14, hours: 7.5 }),
   tx({ id: 'u2', type: 'income', amount: 95000, date: '2026-12-19', source: 'uber', category: 'uber_viajes', trips: 8, hours: 4.5 }),
-  tx({ id: 'u3', type: 'income', amount: 30000, date: '2026-12-20', source: 'uber', category: 'uber_bonos', paymentMethod: 'transferencia' }),
+  tx({ id: 'u3', type: 'income', amount: 30000, date: '2026-12-20', source: 'other', category: 'bonos', paymentMethod: 'transferencia' }),
   tx({ id: 'o1', type: 'income', amount: 620000, date: '2026-12-15', source: 'other', category: 'salario' }),
   tx({ id: 'g1', type: 'expense', amount: 45000, date: '2026-12-23', scope: 'work', category: 'gasolina' }),
   tx({ id: 'g2', type: 'expense', amount: 85000, date: '2026-12-21', scope: 'work', category: 'mantenimiento' }),
@@ -133,20 +133,20 @@ describe('formato', () => {
 describe('cálculos financieros', () => {
   const dec = SAMPLE.filter((t) => t.date.startsWith('2026-12'))
 
-  it('resume ingresos, gastos, ahorro y Uber Moto', () => {
+  it('resume ingresos, gastos, ahorro y rendimiento de Uber', () => {
     const s = summarize(dec, '2026-12')
     expect(s.income).toBe(930000)
     expect(s.expenses).toBe(900000)
     expect(s.balance).toBe(30000)
-    expect(s.uberIncome).toBe(310000)
-    expect(s.otherIncome).toBe(620000)
+    expect(s.uberIncome).toBe(280000)
+    expect(s.otherIncome).toBe(650000)
     expect(s.workExpenses).toBe(130000)
     expect(s.personalExpenses).toBe(770000)
-    expect(s.uberRealProfit).toBe(180000)
+    expect(s.uberRealProfit).toBe(150000)
     expect(s.uberTrips).toBe(22)
     expect(s.uberHours).toBe(12)
-    expect(s.uberPerTrip).toBeCloseTo(310000 / 22)
-    expect(s.uberPerHour).toBeCloseTo(310000 / 12)
+    expect(s.uberPerTrip).toBeCloseTo(280000 / 22)
+    expect(s.uberPerHour).toBeCloseTo(280000 / 12)
     expect(s.savingsRate).toBeCloseTo((30000 / 930000) * 100)
     expect(s.count).toBe(8)
   })
@@ -207,16 +207,19 @@ describe('cálculos financieros', () => {
     expect(decExpenseRows).toHaveLength(4)
     expect(decExpenseRows[0]).toMatchObject({ category: 'Arriendo / Hogar', domain: 'Personal', total: 750000, count: 1 })
     const decIncomeRows = rows.filter((r) => r.month === '2026-12' && r.type === 'income')
-    expect(decIncomeRows.map((r) => r.category)).toEqual(['Salario', 'Viajes', 'Bonos y promos'])
+    expect(decIncomeRows.map((r) => r.category)).toEqual(['Salario', 'Uber', 'Bonos'])
     expect(decIncomeRows[0].pct).toBeCloseTo((620000 / 930000) * 100)
-    expect(rows.filter((r) => r.month === '2026-11' && r.type === 'income' && r.categoryId === 'uber_viajes')[0]).toMatchObject({ domain: 'Uber Moto', category: 'Viajes', total: 410000 })
+    expect(rows.filter((r) => r.month === '2026-11' && r.type === 'income' && r.categoryId === 'uber_viajes')[0]).toMatchObject({ domain: 'Uber', category: 'Uber', total: 410000 })
   })
 })
 
 describe('categorías y etiquetas', () => {
-  it('filtra categorías por tipo, origen y ámbito', () => {
-    expect(categoriesFor({ type: 'income', source: 'uber' }).map((c) => c.id)).toEqual(['uber_viajes', 'uber_bonos', 'uber_propinas'])
-    expect(categoriesFor({ type: 'income', source: 'other' }).map((c) => c.id)).toContain('salario')
+  it('filtra categorías por tipo y ámbito', () => {
+    const incomeIds = ['uber_viajes', 'salario', 'negocio', 'ventas', 'bonos', 'propinas', 'prestamo', 'regalo', 'otros_ingresos']
+    expect(categoriesFor({ type: 'income' }).map((c) => c.id)).toEqual(incomeIds)
+    // Los ingresos son una lista única: Uber es una categoría más.
+    expect(categoriesFor({ type: 'income', source: 'uber' }).map((c) => c.id)).toEqual(incomeIds)
+    expect(categoriesFor({ type: 'income', source: 'other' }).map((c) => c.id)).toEqual(incomeIds)
     expect(categoriesFor({ type: 'expense', scope: 'work' }).map((c) => c.id)).toEqual([
       'gasolina', 'mantenimiento', 'peajes', 'parqueadero', 'lavado', 'soat', 'celular', 'accesorios', 'otros_trabajo',
     ])
@@ -229,14 +232,19 @@ describe('categorías y etiquetas', () => {
     expect(defaultCategoryId({ type: 'expense', scope: 'work' })).toBe('gasolina')
     expect(defaultCategoryId({ type: 'expense', scope: 'personal' })).toBe('alimentacion')
     expect(resolveCategoryForTransaction({ type: 'expense', scope: 'work', category: 'gasolina' }).id).toBe('gasolina')
-    expect(resolveCategoryForTransaction({ type: 'expense', scope: 'work', category: 'alimentacion' }).id).toBe('otros_trabajo')
+    // La categoría válida manda sobre un ámbito incoherente.
+    expect(resolveCategoryForTransaction({ type: 'expense', scope: 'work', category: 'alimentacion' }).id).toBe('alimentacion')
+    expect(resolveCategoryForTransaction({ type: 'expense', scope: 'work', category: 'no_existe' }).id).toBe('otros_trabajo')
     expect(resolveCategoryForTransaction({ type: 'income', source: 'uber', category: 'no_existe' }).id).toBe('uber_viajes')
+    // Categorías antiguas de Uber se migran a categorías generales.
+    expect(resolveCategoryForTransaction({ type: 'income', source: 'uber', category: 'uber_bonos' }).id).toBe('bonos')
+    expect(resolveCategoryForTransaction({ type: 'income', source: 'uber', category: 'uber_propinas' }).id).toBe('propinas')
   })
 
   it('etiqueta origen, ámbito y métodos de pago', () => {
-    expect(domainLabel({ type: 'income', source: 'uber' })).toBe('Uber Moto')
+    expect(domainLabel({ type: 'income', source: 'uber' })).toBe('Uber')
     expect(domainLabel({ type: 'income', source: 'other' })).toBe('Otro ingreso')
-    expect(domainLabel({ type: 'expense', scope: 'work' })).toBe('Trabajo · Uber Moto')
+    expect(domainLabel({ type: 'expense', scope: 'work' })).toBe('Trabajo · Uber')
     expect(domainLabel({ type: 'expense', scope: 'personal' })).toBe('Personal')
     expect(paymentLabel('nequi')).toBe('Nequi')
     expect(paymentLabel('desconocido')).toBe('Otro')

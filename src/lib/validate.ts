@@ -6,7 +6,7 @@ import type {
   Settings,
   Transaction,
 } from '../types'
-import { CATEGORIES, isPaymentMethod } from './categories'
+import { CATEGORIES, canonicalCategoryId, isPaymentMethod } from './categories'
 import { isValidDateKey, todayKey } from './dates'
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -84,28 +84,29 @@ export function normalizeTransaction(
   const type = raw.type
   let source: IncomeSource | undefined
   let scope: ExpenseScope | undefined
-  let category = typeof raw.category === 'string' ? raw.category : ''
+  const rawCategory =
+    typeof raw.category === 'string' ? canonicalCategoryId(raw.category.trim()) : ''
+  let category = ''
 
   if (type === 'income') {
-    const known = CATEGORIES.find((c) => c.id === category && c.type === 'income')
-    source = raw.source === 'uber' || raw.source === 'other' ? raw.source : known?.source
-    if (source !== 'uber' && source !== 'other') {
-      source = known?.source ?? 'other'
+    // La categoría válida manda: define si el ingreso es de Uber o de otra fuente.
+    const known = CATEGORIES.find((c) => c.id === rawCategory && c.type === 'income')
+    if (known) {
+      source = known.source
+      category = known.id
+    } else {
+      source = raw.source === 'uber' ? 'uber' : 'other'
+      category = source === 'uber' ? 'uber_viajes' : 'otros_ingresos'
     }
-    const match = CATEGORIES.find(
-      (c) => c.id === category && c.type === 'income' && c.source === source,
-    )
-    category = match ? match.id : source === 'uber' ? 'uber_viajes' : 'otros_ingresos'
   } else {
-    const known = CATEGORIES.find((c) => c.id === category && c.type === 'expense')
-    scope = raw.scope === 'work' || raw.scope === 'personal' ? raw.scope : known?.scope
-    if (scope !== 'work' && scope !== 'personal') {
-      scope = known?.scope ?? 'personal'
+    const known = CATEGORIES.find((c) => c.id === rawCategory && c.type === 'expense')
+    if (known) {
+      scope = known.scope
+      category = known.id
+    } else {
+      scope = raw.scope === 'work' ? 'work' : 'personal'
+      category = scope === 'work' ? 'otros_trabajo' : 'otros_personal'
     }
-    const match = CATEGORIES.find(
-      (c) => c.id === category && c.type === 'expense' && c.scope === scope,
-    )
-    category = match ? match.id : scope === 'work' ? 'otros_trabajo' : 'otros_personal'
   }
 
   const paymentMethod: PaymentMethod = isPaymentMethod(raw.paymentMethod)

@@ -19,7 +19,6 @@ import {
   Lightbulb,
   Milestone,
   MoreHorizontal,
-  Route,
   Shirt,
   ShoppingBag,
   ShieldCheck,
@@ -50,32 +49,15 @@ export interface CategoryDef {
 }
 
 export const CATEGORIES: CategoryDef[] = [
-  // ── Ingresos Uber Moto ──────────────────────────────────────────────
+  // ── Ingresos ────────────────────────────────────────────────────────
   {
     id: 'uber_viajes',
-    label: 'Viajes',
+    label: 'Uber',
     type: 'income',
     source: 'uber',
-    icon: Route,
+    icon: Bike,
     color: '#14201B',
   },
-  {
-    id: 'uber_bonos',
-    label: 'Bonos y promos',
-    type: 'income',
-    source: 'uber',
-    icon: Sparkles,
-    color: '#B58900',
-  },
-  {
-    id: 'uber_propinas',
-    label: 'Propinas',
-    type: 'income',
-    source: 'uber',
-    icon: HandCoins,
-    color: '#0E9F6E',
-  },
-  // ── Otros ingresos ─────────────────────────────────────────────────
   {
     id: 'salario',
     label: 'Salario',
@@ -101,6 +83,22 @@ export const CATEGORIES: CategoryDef[] = [
     color: '#DB2777',
   },
   {
+    id: 'bonos',
+    label: 'Bonos',
+    type: 'income',
+    source: 'other',
+    icon: Sparkles,
+    color: '#B58900',
+  },
+  {
+    id: 'propinas',
+    label: 'Propinas',
+    type: 'income',
+    source: 'other',
+    icon: HandCoins,
+    color: '#0E9F6E',
+  },
+  {
     id: 'prestamo',
     label: 'Préstamo',
     type: 'income',
@@ -124,7 +122,7 @@ export const CATEGORIES: CategoryDef[] = [
     icon: CirclePlus,
     color: '#64748B',
   },
-  // ── Gastos del trabajo (Uber Moto) ─────────────────────────────────
+  // ── Gastos del trabajo (Uber) ───────────────────────────────────────
   {
     id: 'gasolina',
     label: 'Gasolina',
@@ -290,13 +288,23 @@ export const CATEGORIES: CategoryDef[] = [
 
 const CATEGORY_MAP = new Map(CATEGORIES.map((c) => [c.id, c]))
 
+/** IDs de versiones anteriores que se migran a las categorías generales. */
+export const LEGACY_CATEGORY_ALIASES: Record<string, string> = {
+  uber_bonos: 'bonos',
+  uber_propinas: 'propinas',
+}
+
+export function canonicalCategoryId(id: string): string {
+  return LEGACY_CATEGORY_ALIASES[id] ?? id
+}
+
 export const FALLBACK_CATEGORIES: Record<
   'uber' | 'other_income' | 'work' | 'personal',
   CategoryDef
 > = {
   uber: {
     id: 'uber_viajes',
-    label: 'Viajes',
+    label: 'Uber',
     type: 'income',
     source: 'uber',
     icon: Bike,
@@ -329,17 +337,21 @@ export const FALLBACK_CATEGORIES: Record<
 }
 
 export function getCategory(id: string): CategoryDef {
-  return CATEGORY_MAP.get(id) ?? FALLBACK_CATEGORIES.personal
+  return CATEGORY_MAP.get(canonicalCategoryId(id)) ?? FALLBACK_CATEGORIES.personal
 }
 
+/**
+ * Categorías disponibles en el formulario.
+ * Los ingresos son una lista única (Uber es una categoría más);
+ * los gastos se filtran por ámbito personal o del trabajo.
+ */
 export function categoriesFor(params: {
   type: TxType
   source?: IncomeSource
   scope?: ExpenseScope
 }): CategoryDef[] {
   if (params.type === 'income') {
-    const source = params.source ?? 'other'
-    return CATEGORIES.filter((c) => c.type === 'income' && c.source === source)
+    return CATEGORIES.filter((c) => c.type === 'income')
   }
   const scope = params.scope ?? 'personal'
   return CATEGORIES.filter((c) => c.type === 'expense' && c.scope === scope)
@@ -362,11 +374,9 @@ export function resolveCategoryForTransaction(tx: {
   scope?: ExpenseScope
   category?: string
 }): CategoryDef {
-  const found = tx.category ? CATEGORY_MAP.get(tx.category) : undefined
-  if (found && found.type === tx.type) {
-    if (tx.type === 'income' && found.source === (tx.source ?? 'other')) return found
-    if (tx.type === 'expense' && found.scope === (tx.scope ?? 'personal')) return found
-  }
+  const canonical = tx.category ? canonicalCategoryId(tx.category) : ''
+  const found = canonical ? CATEGORY_MAP.get(canonical) : undefined
+  if (found && found.type === tx.type) return found
   if (tx.type === 'income') {
     return tx.source === 'uber'
       ? FALLBACK_CATEGORIES.uber
@@ -403,9 +413,9 @@ export function domainLabel(tx: {
   scope?: ExpenseScope
 }): string {
   if (tx.type === 'income') {
-    return tx.source === 'uber' ? 'Uber Moto' : 'Otro ingreso'
+    return tx.source === 'uber' ? 'Uber' : 'Otro ingreso'
   }
-  return tx.scope === 'work' ? 'Trabajo · Uber Moto' : 'Personal'
+  return tx.scope === 'work' ? 'Trabajo · Uber' : 'Personal'
 }
 
 export function domainShortLabel(tx: {
@@ -414,7 +424,7 @@ export function domainShortLabel(tx: {
   scope?: ExpenseScope
 }): string {
   if (tx.type === 'income') {
-    return tx.source === 'uber' ? 'Uber Moto' : 'Otro ingreso'
+    return tx.source === 'uber' ? 'Uber' : 'Otro ingreso'
   }
   return tx.scope === 'work' ? 'Trabajo' : 'Personal'
 }

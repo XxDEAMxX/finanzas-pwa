@@ -17,10 +17,10 @@ export default defineConfig({
       includeAssets: ['favicon.svg', 'favicon-32.png', 'apple-touch-icon.png'],
       manifest: {
         id: base,
-        name: 'Ruta — Finanzas Uber Moto',
+        name: 'Ruta — Finanzas personales',
         short_name: 'Ruta',
         description:
-          'Controla tus ingresos Uber Moto, otros ingresos y gastos. Funciona sin conexión, guarda todo en tu iPhone y exporta a Excel.',
+          'Gastos, ingresos, presupuesto y ahorro en una sola app. Si ganas con Uber, sigue también tus viajes y tu ganancia real. Funciona sin conexión, guarda todo en tu iPhone y exporta a Excel.',
         lang: 'es-CO',
         dir: 'ltr',
         start_url: base,

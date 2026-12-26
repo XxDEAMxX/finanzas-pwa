@@ -134,8 +134,8 @@ export function Movements({
           </span>
           <h2 id="mov-empty-title">Sin movimientos en {monthLabel(month)}</h2>
           <p>
-            Cuando registres tus viajes de Uber Moto, otros ingresos o gastos, aparecerán
-            aquí agrupados por día.
+            Cuando registres tus ingresos, gastos o viajes de Uber, aparecerán aquí
+            agrupados por día.
           </p>
           <div className="empty-state-actions">
             <button type="button" className="btn btn-primary" onClick={onOpenQuickAdd}>

@@ -84,12 +84,12 @@ describe('reporte Excel', () => {
     expect(byLabel.get('Total ingresos')).toBe(1215000)
     expect(byLabel.get('Total gastos')).toBe(833000)
     expect(byLabel.get('Balance neto')).toBe(382000)
-    expect(byLabel.get('Ingresos Uber Moto')).toBe(595000)
+    expect(byLabel.get('Ingresos Uber')).toBe(595000)
     expect(byLabel.get('Otros ingresos')).toBe(620000)
     expect(byLabel.get('Gastos de trabajo')).toBe(83000)
     expect(byLabel.get('Gastos personales')).toBe(750000)
-    expect(byLabel.get('Ganancia real Uber Moto')).toBe(512000)
-    expect(byLabel.get('Viajes Uber Moto')).toBe(44)
+    expect(byLabel.get('Ganancia real Uber')).toBe(512000)
+    expect(byLabel.get('Viajes Uber')).toBe(44)
     expect(byLabel.get('Ingreso promedio por viaje')).toBe(Math.round(595000 / 44))
     expect(byLabel.get('Horas conectado')).toBe(23.5)
     expect(byLabel.get('Ingreso promedio por hora')).toBe(Math.round(595000 / 23.5))
@@ -117,13 +117,13 @@ describe('reporte Excel', () => {
     ])
     // orden ascendente: 2026-11-10 primero, 2026-12-23 último
     expect(valuesOf(ws, 5).slice(0, 8)).toEqual([
-      '2026-11-10', 'nov 2026', 'Gasto', 'Gasolina', 'Tanqueada', 'Efectivo', 'Trabajo · Uber Moto', 38000,
+      '2026-11-10', 'nov 2026', 'Gasto', 'Gasolina', 'Tanqueada', 'Efectivo', 'Trabajo · Uber', 38000,
     ])
     expect(valuesOf(ws, 6).slice(0, 8)).toEqual([
-      '2026-11-28', 'nov 2026', 'Ingreso', 'Viajes', 'Turno de noviembre', 'Transferencia', 'Uber Moto', 410000,
+      '2026-11-28', 'nov 2026', 'Ingreso', 'Uber', 'Turno de noviembre', 'Transferencia', 'Uber', 410000,
     ])
     expect(valuesOf(ws, 9).slice(0, 8)).toEqual([
-      '2026-12-23', 'dic 2026', 'Ingreso', 'Viajes', 'Turno de la mañana', 'Transferencia', 'Uber Moto', 185000,
+      '2026-12-23', 'dic 2026', 'Ingreso', 'Uber', 'Turno de la mañana', 'Transferencia', 'Uber', 185000,
     ])
     expect(valuesOf(ws, 9)).toContain(14) // viajes
     expect(valuesOf(ws, 9)).toContain(7.5) // horas
@@ -137,9 +137,9 @@ describe('reporte Excel', () => {
     expect(ws.views[0].showGridLines).toBe(false)
   })
 
-  it('Uber Moto separa ingresos Uber y gastos de trabajo', async () => {
+  it('La hoja Uber separa ingresos de Uber y gastos de trabajo', async () => {
     const wb = await roundTrip(TXS)
-    const ws = wb.getWorksheet('Uber Moto')!
+    const ws = wb.getWorksheet('Uber')!
     const flat = []
     for (let r = 1; r <= ws.rowCount; r++) {
       for (let c = 1; c <= 8; c++) {
@@ -147,7 +147,7 @@ describe('reporte Excel', () => {
         if (v !== null && v !== undefined) flat.push(v)
       }
     }
-    expect(flat).toContain('Uber Moto · Detalle y rentabilidad')
+    expect(flat).toContain('Uber · Detalle y rentabilidad')
     expect(flat).toContain(185000)
     expect(flat).toContain(410000)
     expect(flat).toContain(45000)
@@ -185,12 +185,12 @@ describe('reporte Excel', () => {
   it('Categorías agrupa por mes, tipo y categoría', async () => {
     const wb = await roundTrip(TXS)
     const ws = wb.getWorksheet('Categorías')!
-    expect(valuesOf(ws, 5).slice(0, 5)).toEqual(['nov 2026', 'Gasto', 'Trabajo · Uber Moto', 'Gasolina', 1])
+    expect(valuesOf(ws, 5).slice(0, 5)).toEqual(['nov 2026', 'Gasto', 'Trabajo · Uber', 'Gasolina', 1])
     expect(ws.getCell('G5').numFmt).toBe('0.0%')
     expect(ws.getCell('G5').value).toBe(1)
     const flat = []
     for (let r = 5; r <= ws.rowCount; r++) flat.push(ws.getCell(r, 4).value)
-    expect(flat).toEqual(expect.arrayContaining(['Arriendo / Hogar', 'Salario', 'Viajes', 'Gasolina']))
+    expect(flat).toEqual(expect.arrayContaining(['Arriendo / Hogar', 'Salario', 'Uber', 'Gasolina']))
     expect(ws.autoFilter).toBe(`A4:G${ws.rowCount}`)
   })
 

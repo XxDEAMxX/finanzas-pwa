@@ -70,7 +70,7 @@ function splashSvg(width, height) {
       <circle cx="380" cy="140" r="18.5" fill="#14201B"/>
     </g>
     <text x="50%" y="${titleY}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-weight="bold" font-size="${titleSize}" fill="#14201B" letter-spacing="${-titleSize * 0.035}">Ruta</text>
-    <text x="50%" y="${tagY}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-weight="normal" font-size="${taglineSize}" fill="#6B7872" letter-spacing="${taglineSize * 0.01}">Tus finanzas sobre ruedas</text>
+    <text x="50%" y="${tagY}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-weight="normal" font-size="${taglineSize}" fill="#6B7872" letter-spacing="${taglineSize * 0.01}">Tus finanzas, en orden.</text>
   </svg>`
 }
 

@@ -30,7 +30,7 @@ interface SettingsScreenProps {
   onClearAll: () => void
 }
 
-const EXCEL_SHEETS = ['Resumen', 'Movimientos', 'Uber Moto', 'Mensual', 'Categorías']
+const EXCEL_SHEETS = ['Resumen', 'Movimientos', 'Uber', 'Mensual', 'Categorías']
 
 export function SettingsScreen({
   transactions,
@@ -148,17 +148,17 @@ export function SettingsScreen({
             </div>
             <div className="field-col">
               <label className="field-label" htmlFor="settings-goal">
-                Meta mensual Uber Moto
+                Meta mensual de ingresos Uber
               </label>
               <AmountInput
                 id="settings-goal"
                 compact
                 value={goalDigits}
                 onChange={setGoalDigits}
-                ariaLabel="Meta mensual de ingresos Uber Moto"
+                ariaLabel="Meta mensual de ingresos Uber"
                 placeholder="Sin meta"
               />
-              <p className="field-hint">Opcional. Seguimiento de tus ingresos Uber Moto.</p>
+              <p className="field-hint">Opcional. Seguimiento de tus ingresos de Uber.</p>
             </div>
           </div>
 
@@ -401,9 +401,9 @@ export function SettingsScreen({
         </section>
 
         <footer className="settings-footer">
-          <span>Ruta 1.0.0</span>
+          <span>Ruta 1.1.0</span>
           <span aria-hidden="true">·</span>
-          <span>Hecho para tu día a día sobre ruedas</span>
+          <span>Hecho para tu día a día</span>
         </footer>
       </div>
     </div>

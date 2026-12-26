@@ -34,7 +34,7 @@ export function Sidebar({ tab, count, onNavigate, onNew }: SidebarProps) {
         onClick={() => onNavigate('home')}
         aria-label="Ruta, ir a Inicio"
       >
-        <Brand subtitle="Finanzas Uber Moto" markSize={42} />
+        <Brand subtitle="Finanzas personales" markSize={42} />
       </button>
 
       <button type="button" className="btn btn-lime sidebar-new" onClick={onNew}>
@@ -79,7 +79,7 @@ export function Sidebar({ tab, count, onNavigate, onNew }: SidebarProps) {
           </span>
         </div>
       </div>
-      <p className="sidebar-version">Ruta 1.0.0 · Hecho para Uber Moto</p>
+      <p className="sidebar-version">Ruta 1.1.0 · Finanzas personales</p>
     </aside>
   )
 }

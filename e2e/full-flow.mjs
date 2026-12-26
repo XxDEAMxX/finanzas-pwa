@@ -40,7 +40,7 @@ const hasText = async (sel, expected, label = sel, timeout = 8000) => {
 
 await page.goto(BASE, { waitUntil: 'networkidle' });
 await waitForApp(page);
-assert.equal(await page.title(), 'Ruta · Finanzas Uber Moto');
+assert.equal(await page.title(), 'Ruta · Finanzas personales');
 log('Carga inicial OK');
 
 // ── 1. Ajustes: perfil y metas ─────────────────────────────────────────
@@ -70,10 +70,14 @@ await hasText('.hero-amount', '$ 228.600', 'balance');
 assert.ok((await text('.hero-stats')).includes('+$ 1.287.000'), 'ingresos hero');
 assert.ok((await text('.hero-stats')).includes('-$ 1.058.400'), 'gastos hero');
 assert.ok((await text('.hero-stats')).includes('18%'), 'ahorro hero');
-await hasText('.uber-value', '$ 667.000', 'ingresos uber');
-const uberCard = await text('.uber-card');
-for (const expected of ['-$ 142.400', '$ 524.600', '49', '$ 13.612', '26 h', '$ 25.654', '67%']) {
-  assert.ok(uberCard.includes(expected), `tarjeta Uber debe incluir "${expected}" → ${uberCard}`);
+await hasText('.income-main-total', '$ 1.287.000', 'total ingresos del mes');
+const incomeCard = await text('.income-main-card');
+for (const expected of [
+  'Ingresos del mes', 'Uber', 'Salario', 'Bonos', '$ 637.000', '$ 620.000', '$ 30.000',
+  '-$ 142.400', '$ 494.600', '49', '$ 13.000', '26 h', '$ 24.500', '64%', 'Meta Uber',
+  'Ver rendimiento de Uber',
+]) {
+  assert.ok(incomeCard.includes(expected), `tarjeta de ingresos debe incluir "${expected}" → ${incomeCard}`);
 }
 const budgetCard = await text('.budget-card');
 assert.ok(budgetCard.includes('$ 1.058.400') && budgetCard.includes('de $ 1.200.000') && budgetCard.includes('88%') && budgetCard.includes('$ 141.600'), `presupuesto: ${budgetCard}`);
@@ -172,12 +176,12 @@ for (const expected of ['$ 1.287.000', '$ 1.060.400', '$ 226.600', '18%', '30%']
   assert.ok(kpiText.includes(expected), `KPIs deben incluir "${expected}" → ${kpiText}`);
 }
 const perfText = await text('.uber-perf-card');
-for (const expected of ['$ 524.600', '$ 667.000', '-$ 142.400', '49', '$ 13.612', '26 h', '$ 25.654', '79%']) {
+for (const expected of ['$ 494.600', '$ 637.000', '-$ 142.400', '49', '$ 13.000', '26 h', '$ 24.500', '78%']) {
   assert.ok(perfText.includes(expected), `rendimiento Uber debe incluir "${expected}" → ${perfText}`);
 }
 const incomeMixText = await text('.income-mix-list');
-assert.ok(incomeMixText.includes('Uber Moto') && incomeMixText.includes('$ 667.000') && incomeMixText.includes('52%'));
-assert.ok(incomeMixText.includes('Otros ingresos') && incomeMixText.includes('$ 620.000') && incomeMixText.includes('48%'));
+assert.ok(incomeMixText.includes('Uber') && incomeMixText.includes('$ 637.000') && incomeMixText.includes('49%'));
+assert.ok(incomeMixText.includes('Otros ingresos') && incomeMixText.includes('$ 650.000') && incomeMixText.includes('51%'));
 // Verificar que las tarjetas no se solapen (bug de grid corregido)
 const boxes = await page.evaluate(() => {
   const sel = ['.area-ins-cats', '.area-ins-uber', '.area-ins-income'];
@@ -347,7 +351,7 @@ const pwa = await page.evaluate(async () => {
     splashCount: document.querySelectorAll('link[rel="apple-touch-startup-image"]').length,
   };
 });
-assert.equal(pwa.manifest.name, 'Ruta — Finanzas Uber Moto');
+assert.equal(pwa.manifest.name, 'Ruta — Finanzas personales');
 assert.equal(pwa.manifest.short_name, 'Ruta');
 assert.equal(pwa.manifest.display, 'standalone');
 assert.equal(pwa.manifest.start_url, BASE_PATH);

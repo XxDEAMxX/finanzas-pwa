@@ -1,20 +1,20 @@
-# Ruta · Finanzas Uber Moto
+# Ruta · Finanzas personales
 
-App web instalable (PWA) para llevar la contabilidad personal de tus **ingresos y gastos**, pensada para quienes trabajan con **Uber Moto** en Colombia. Funciona sin conexión, guarda todo localmente en el dispositivo y exporta un archivo **Excel (.xlsx)** real con cinco hojas.
+App web instalable (PWA) para llevar tu contabilidad personal: **gastos, ingresos, presupuesto y ahorro** en un solo lugar. Si generas ingresos con **Uber**, puedes registrarlos en su propia categoría y, si quieres, seguir viajes, horas y tu ganancia real. Funciona sin conexión, guarda todo localmente en tu dispositivo y exporta un archivo **Excel (.xlsx)** real con cinco hojas.
 
-> **Tus finanzas sobre ruedas.** Sin cuentas, sin servidores, sin enviar tus datos a ninguna parte.
+> **Tus finanzas, en orden.** Sin cuentas, sin servidores, sin enviar tus datos a ninguna parte.
 
 ---
 
 ## ¿Qué puedes hacer?
 
-- **Registrar en segundos** ingresos de Uber Moto (viajes, bonos, propinas), otros ingresos (salario, negocio, ventas, préstamos, regalos) y gastos personales o del trabajo.
-- **Uber Moto con métricas propias:** ingresos netos, gastos de trabajo, **ganancia real** (ingresos Uber − gastos de trabajo), viajes, promedio por viaje, horas conectado, promedio por hora y margen real.
+- **Registrar en segundos** tus ingresos (Uber, salario, negocio, ventas, bonos, propinas, préstamos, regalos u otros) y tus gastos personales o del trabajo.
+- **Uber como una categoría más (opcional):** si registras un ingreso en la categoría **Uber**, puedes añadir viajes y horas; Ruta calcula tus ingresos de Uber, gastos de trabajo, **ganancia real** (ingresos de Uber − gastos de trabajo), promedio por viaje, promedio por hora y margen real. Si no usas Uber, la app funciona igual de completa.
 - **Separar gastos de trabajo y personales:** gasolina, mantenimiento, peajes, parqueadero, lavado, SOAT/tecnomecánica, celular/datos, repuestos; y alimentación, arriendo/hogar, servicios, transporte, salud, educación, ocio, ropa, familia, deudas.
-- **Dashboard mensual:** balance, ingresos, gastos, tasa de ahorro, presupuesto mensual, meta de ingresos Uber Moto, gastos por categoría y últimos movimientos.
+- **Dashboard mensual:** balance, ingresos por categoría (con un panel de Uber cuando hay datos), gastos, tasa de ahorro, presupuesto mensual, meta de ingresos Uber opcional, gastos por categoría y últimos movimientos.
 - **Movimientos:** filtros por tipo, búsqueda por categoría/nota/monto, edición, eliminación con **Deshacer**, agrupación por día y totales del día.
-- **Análisis:** indicadores vs. mes anterior, tendencia de 6 meses, distribución de gastos, rendimiento Uber Moto y composición de ingresos.
-- **Exportar a Excel** con 5 hojas: Resumen, Movimientos, Uber Moto, Mensual y Categorías.
+- **Análisis:** indicadores vs. mes anterior, tendencia de 6 meses, distribución de gastos, composición de ingresos y rendimiento de Uber si lo usas.
+- **Exportar a Excel** con 5 hojas: Resumen, Movimientos, Uber, Mensual y Categorías.
 - **Copias de seguridad** en JSON para restaurar o pasar tus datos a otro dispositivo.
 - **PWA instalable en iPhone:** pantalla completa, ícono propio, pantallas de carga de iOS y funcionamiento **offline**.
 
@@ -64,7 +64,7 @@ Ruta es **local-first**: no hay backend ni cuentas.
 - Los movimientos se guardan en **IndexedDB** (`ruta-finanzas`).
 - Se mantiene una **copia espejo en `localStorage`**; si IndexedDB se vacía o no está disponible, la app recupera los datos automáticamente desde esa copia.
 - Al guardar, se solicita **almacenamiento persistente** (`navigator.storage.persist()`) para reducir el riesgo de que el navegador borre los datos por falta de espacio.
-- Tus preferencias (nombre, presupuesto mensual y meta Uber Moto) viven en `localStorage` y también se incluyen en la copia de seguridad.
+- Tus preferencias (nombre, presupuesto mensual y meta de ingresos Uber) viven en `localStorage` y también se incluyen en la copia de seguridad.
 - En **Ajustes → Tus datos en este dispositivo** ves el estado del almacenamiento y cuántos movimientos tienes guardados.
 
 > **Importante:** los datos viven solo en este dispositivo y en este navegador. Si borras los datos del sitio, desinstalas la app o cambias de teléfono, se pierden. Por eso:
@@ -83,7 +83,7 @@ Desde **Ajustes → Exporta todo a Excel** se genera un archivo `.xlsx` real en 
 | --- | --- |
 | **Resumen** | Indicadores generales, gastos e ingresos por categoría de todos los meses. |
 | **Movimientos** | Todos los movimientos en orden cronológico, con filtros, panel congelado y totales. |
-| **Uber Moto** | Indicadores Uber, ingresos Uber con viajes/horas/promedio y gastos de trabajo. |
+| **Uber** | Indicadores de Uber, ingresos de Uber con viajes/horas/promedio y gastos de trabajo. |
 | **Mensual** | Comparativo mes a mes (rellena meses vacíos) con totales. |
 | **Categorías** | Detalle mensual por tipo, ámbito/origen, categoría, movimientos, total y porcentaje. |
 
@@ -128,7 +128,7 @@ ruta-finanzas/
 │  ├─ screens/                # Inicio, Movimientos, Análisis, Ajustes
 │  ├─ lib/
 │  │  ├─ calc.ts              # resúmenes, ganancia real, tendencias, categorías
-│  │  ├─ categories.ts        # categorías, orígenes, ámbitos y métodos de pago
+│  │  ├─ categories.ts        # categorías de ingresos/gastos (Uber es una categoría de ingreso)
 │  │  ├─ dates.ts / format.ts # fechas locales y formato COP
 │  │  ├─ storage.ts           # IndexedDB + espejo localStorage + persistencia
 │  │  ├─ excel.ts             # libro Excel de 5 hojas
@@ -154,14 +154,14 @@ ruta-finanzas/
 npm test
 ```
 
-44 pruebas que cubren fechas, formato COP, cálculos (balance, ganancia real de Uber Moto, promedios, categorías, tendencias), validación de backups, almacenamiento con recuperación desde el espejo local y estructura/contenido del Excel.
+44 pruebas que cubren fechas, formato COP, cálculos (balance, ganancia real de Uber, promedios, categorías, tendencias), validación y migración de backups, almacenamiento con recuperación desde el espejo local y estructura/contenido del Excel.
 
 ### End-to-end (Playwright)
 
 Con `npm run preview` corriendo en `http://127.0.0.1:4173` (o ajusta `BASE` en los scripts):
 
 ```bash
-# Flujo completo móvil (Chromium con perfil iPhone 15): 18 movimientos, edición,
+# Flujo completo móvil (Chromium con perfil iPhone 15): 18 movimientos (ingresos generales y de Uber), edición,
 # borrado + deshacer, navegación de meses, análisis, Excel, backup, restaurar,
 # borrar todo, persistencia, modo offline y verificación PWA.
 npm run test:e2e
@@ -174,6 +174,10 @@ node e2e/desktop.mjs
 
 # Simulación de iPhone standalone con Web Share API nivel 2 (compartir Excel y JSON)
 node e2e/ios-share.mjs
+
+# Flujo general sin Uber: invitación a Uber, cambio de categoría en el formulario
+# (Salario → Uber → Bonos), campos de viajes/horas y coherencia del respaldo
+node e2e/general-flow.mjs
 ```
 
 Los scripts guardan capturas y archivos de prueba en `/tmp/ruta-shots`. En una máquina nueva instala los navegadores con `npx playwright install chromium webkit --with-deps`.
@@ -186,6 +190,7 @@ Los scripts guardan capturas y archivos de prueba en `/tmp/ruta-shots`. En una m
 - Flujo completo móvil: superado en **Chromium** y en **WebKit** (Safari), incluido modo offline y exportación.
 - Escritorio 1440×1000: sin desbordamiento horizontal; descarga directa de Excel.
 - Simulación iOS Share: Excel y JSON compartidos con nombre y MIME correctos; cancelación manejada.
+- Flujo general sin Uber y cambios de categoría (Salario → Uber → Bonos): superado en Chromium y WebKit.
 - Lighthouse (versión de producción): **Performance 99, Accessibility 100, Best Practices 100**.
 - Archivo Excel validado con ExcelJS: 5 hojas, valores correctos, filtros `A4:K22` / `A4:M6` / `A4:G19`, fórmulas de totales y formatos de moneda/porcentaje.
 
@@ -193,11 +198,12 @@ Los scripts guardan capturas y archivos de prueba en `/tmp/ruta-shots`. En una m
 
 ## Notas y decisiones
 
-- **Montos en COP enteros.** Los ingresos de Uber Moto se registran por el **monto neto recibido** (después de la comisión); si quieres estimar el bruto, puedes anotarlo en la descripción.
-- **Ganancia real Uber Moto** = ingresos Uber Moto − gastos marcados como “Trabajo Uber Moto”. Los gastos personales no se descuentan de esa métrica, pero sí del balance general.
-- **Presupuesto mensual** = límite de todos los gastos del mes (trabajo + personales). **Meta Uber Moto** = meta de ingresos Uber del mes.
+- **Montos en COP enteros.** Los ingresos de Uber se registran por el **monto neto recibido** (después de la comisión); si quieres estimar el bruto, puedes anotarlo en la descripción.
+- **Categorías de ingreso:** Uber, Salario, Negocio, Ventas, Bonos, Propinas, Préstamo, Regalo y Otros. Los ingresos de Uber son los que usan la categoría Uber; los demás son “otros ingresos”.
+- **Ganancia real de Uber** = ingresos de Uber − gastos marcados como “Trabajo Uber”. Los gastos personales no se descuentan de esa métrica, pero sí del balance general.
+- **Presupuesto mensual** = límite de todos los gastos del mes (trabajo + personales). **Meta de ingresos Uber** = meta opcional de ingresos de Uber del mes.
 - La fecha se guarda como `YYYY-MM-DD` local (sin UTC) para evitar que un movimiento se corra de día o de mes.
-- Los promedios por viaje/hora solo se calculan si registraste viajes/horas en tus ingresos Uber Moto.
+- Los promedios por viaje/hora solo se calculan si registraste viajes/horas en tus ingresos de Uber.
 - No hay conexión automática con Uber: el registro es manual y privado.
 - La app no envía datos a ningún servidor ni usa analítica.
 

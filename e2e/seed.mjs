@@ -7,12 +7,12 @@ const CATEGORY_IDS = {
   'Gasolina': 'gasolina',
   'Alimentación': 'alimentacion',
   'Arriendo / Hogar': 'arriendo',
-  'Viajes': 'uber_viajes',
+  'Uber': 'uber_viajes',
   'Ocio': 'ocio',
   'Servicios': 'servicios',
   'Peajes': 'peajes',
   'Mantenimiento': 'mantenimiento',
-  'Bonos y promos': 'uber_bonos',
+  'Bonos': 'bonos',
 }
 
 const PAYMENT_IDS = {

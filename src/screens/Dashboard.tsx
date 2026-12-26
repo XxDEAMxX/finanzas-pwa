@@ -1,17 +1,14 @@
 import {
+  ArrowDownLeft,
   ArrowRight,
   ArrowUpRight,
   Bike,
-  Clock,
-  Coins,
   FileSpreadsheet,
   Flag,
   ReceiptText,
   Share,
-  ShieldCheck,
   Sparkles,
   Target,
-  Timer,
   TrendingDown,
   Wallet,
   WifiOff,
@@ -59,24 +56,24 @@ function greetingForNow(): string {
 
 const FEATURES = [
   {
+    icon: Wallet,
+    title: 'Todo tu dinero en un lugar',
+    text: 'Gastos, ingresos, presupuesto y ahorro en una sola app.',
+  },
+  {
     icon: Bike,
-    title: 'Hecho para Uber Moto',
-    text: 'Separa tus ingresos Uber de los demás y descubre tu ganancia real.',
+    title: 'Uber cuando lo necesites',
+    text: 'Registra ingresos de Uber y sigue viajes, horas y ganancia real.',
   },
   {
     icon: WifiOff,
     title: 'Funciona sin internet',
-    text: 'Instálala en tu iPhone y úsala en la calle aunque no tengas señal.',
+    text: 'Instálala en tu iPhone y úsala aunque no tengas señal.',
   },
   {
     icon: FileSpreadsheet,
     title: 'Exporta a Excel',
     text: 'Descarga todas tus cuentas en un .xlsx ordenado y listo para compartir.',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'Tus datos son tuyos',
-    text: 'Todo se guarda en tu dispositivo. Sin cuentas, sin nube, sin servidores.',
   },
 ]
 
@@ -99,9 +96,11 @@ export function Dashboard({
   const summary = summarize(monthTx, month)
   const previous = summarizeMonth(transactions, addMonths(month, -1))
   const expenseTotals = categoryTotals(monthTx, 'expense')
-  const donut = donutItems(expenseTotals, 5)
+  const expenseDonut = donutItems(expenseTotals, 5)
+  const incomeTotals = categoryTotals(monthTx, 'income')
+  const incomeDonut = donutItems(incomeTotals, 6)
   const recent = sortTransactionsDesc(monthTx).slice(0, 5)
-  const uberDelta = percentChange(summary.uberIncome, previous.uberIncome)
+  const incomeDelta = percentChange(summary.income, previous.income)
   const budget = settings.monthlyBudget
   const budgetPct = budget && budget > 0 ? (summary.expenses / budget) * 100 : 0
   const budgetRemaining = budget ? budget - summary.expenses : 0
@@ -109,6 +108,11 @@ export function Dashboard({
   const goalPct = goal && goal > 0 ? (summary.uberIncome / goal) * 100 : 0
   const balanceClass =
     summary.balance > 0 ? 'is-positive' : summary.balance < 0 ? 'is-negative' : ''
+  const hasUberSignal =
+    summary.uberIncome > 0 ||
+    summary.workExpenses > 0 ||
+    summary.uberTrips > 0 ||
+    (goal !== null && goal > 0)
 
   return (
     <div className="screen">
@@ -156,25 +160,26 @@ export function Dashboard({
             <div className="welcome-content">
               <span className="welcome-pill">
                 <Sparkles size={14} aria-hidden="true" />
-                Tu copiloto financiero
+                Finanzas personales
               </span>
               <h2 id="welcome-title" className="welcome-title">
-                Tus finanzas
+                Tus finanzas,
                 <br />
-                sobre ruedas.
+                en orden.
               </h2>
               <p className="welcome-text">
-                Anota lo que ganas en Uber Moto, tus otros ingresos y cada gasto. Ruta
-                calcula cuánto te queda de verdad y lo guarda todo en tu iPhone.
+                Anota tus ingresos y cada gasto. Ruta te muestra cuánto entra, cuánto sale y
+                cuánto te queda. Y si ganas con Uber, también puedes seguir tus viajes y tu
+                ganancia real.
               </p>
               <div className="welcome-actions">
                 <button
                   type="button"
                   className="btn btn-lime"
-                  onClick={() => onQuickAdd('uber')}
+                  onClick={() => onQuickAdd('income')}
                 >
-                  <Bike size={18} aria-hidden="true" />
-                  Registrar Uber Moto
+                  <Wallet size={18} aria-hidden="true" />
+                  Registrar ingreso
                 </button>
                 <button
                   type="button"
@@ -187,10 +192,10 @@ export function Dashboard({
                 <button
                   type="button"
                   className="btn btn-link-light"
-                  onClick={() => onQuickAdd('income')}
+                  onClick={() => onQuickAdd('uber')}
                 >
-                  <Wallet size={16} aria-hidden="true" />
-                  Otro ingreso
+                  <Bike size={16} aria-hidden="true" />
+                  Ingreso de Uber
                 </button>
               </div>
             </div>
@@ -227,7 +232,7 @@ export function Dashboard({
           />
 
           <div className="dashboard-grid">
-            <section className={`hero-card area-hero`} aria-labelledby="hero-title">
+            <section className="hero-card area-hero" aria-labelledby="hero-title">
               <svg className="hero-route" viewBox="0 0 300 280" fill="none" aria-hidden="true">
                 <path
                   d="M35 265C55 175 135 220 150 150C164 86 226 95 262 26"
@@ -293,28 +298,14 @@ export function Dashboard({
               <button
                 type="button"
                 className="quick-btn"
-                onClick={() => onQuickAdd('uber')}
-                aria-label="Registrar ingreso Uber Moto"
-              >
-                <span className="q-ico q-uber" aria-hidden="true">
-                  <Bike size={20} strokeWidth={2.3} />
-                </span>
-                <span className="q-text">
-                  <strong>Uber Moto</strong>
-                  <small>Registrar ingreso</small>
-                </span>
-              </button>
-              <button
-                type="button"
-                className="quick-btn"
                 onClick={() => onQuickAdd('income')}
-                aria-label="Registrar otro ingreso"
+                aria-label="Registrar ingreso"
               >
                 <span className="q-ico q-income" aria-hidden="true">
                   <Wallet size={20} strokeWidth={2.3} />
                 </span>
                 <span className="q-text">
-                  <strong>Otro ingreso</strong>
+                  <strong>Ingreso</strong>
                   <small>Salario, ventas…</small>
                 </span>
               </button>
@@ -329,137 +320,234 @@ export function Dashboard({
                 </span>
                 <span className="q-text">
                   <strong>Gasto</strong>
-                  <small>Gasolina, comida…</small>
+                  <small>Comida, servicios…</small>
+                </span>
+              </button>
+              <button
+                type="button"
+                className="quick-btn"
+                onClick={() => onQuickAdd('uber')}
+                aria-label="Registrar ingreso de Uber"
+              >
+                <span className="q-ico q-uber" aria-hidden="true">
+                  <Bike size={20} strokeWidth={2.3} />
+                </span>
+                <span className="q-text">
+                  <strong>Uber</strong>
+                  <small>Registrar ingreso</small>
                 </span>
               </button>
             </div>
 
-            <section className="card uber-card area-uber" aria-labelledby="uber-title">
-              <div className="uber-head">
-                <span className="uber-icon" aria-hidden="true">
-                  <Bike size={23} strokeWidth={2.3} />
+            <section
+              className="card income-main-card area-income"
+              aria-labelledby="income-main-title"
+            >
+              <div className="income-main-head">
+                <span className="income-main-icon" aria-hidden="true">
+                  <ArrowDownLeft size={22} strokeWidth={2.3} />
                 </span>
-                <div className="uber-head-text">
-                  <h2 id="uber-title" className="uber-title">
-                    Uber Moto
+                <div className="income-main-head-text">
+                  <h2 id="income-main-title" className="income-main-title">
+                    Ingresos del mes
                   </h2>
-                  <p className="uber-sub">Tu negocio sobre ruedas</p>
+                  <p className="income-main-sub">Todas tus fuentes de ingreso</p>
                 </div>
-                {uberDelta !== null ? (
+                {incomeDelta !== null ? (
                   <span
-                    className={`delta-chip ${uberDelta >= 0 ? 'is-up' : 'is-down'}`}
-                    aria-label={`Ingresos Uber ${uberDelta >= 0 ? 'subieron' : 'bajaron'} ${formatPercent(
-                      Math.abs(uberDelta),
-                      Math.abs(uberDelta) < 10 ? 1 : 0,
+                    className={`delta-chip ${incomeDelta >= 0 ? 'is-up' : 'is-down'}`}
+                    aria-label={`Ingresos ${incomeDelta >= 0 ? 'subieron' : 'bajaron'} ${formatPercent(
+                      Math.abs(incomeDelta),
+                      Math.abs(incomeDelta) < 10 ? 1 : 0,
                     )} frente al mes anterior`}
                   >
                     <ArrowUpRight
                       size={13}
-                      style={{ transform: uberDelta < 0 ? 'rotate(90deg)' : undefined }}
+                      style={{ transform: incomeDelta < 0 ? 'rotate(90deg)' : undefined }}
                       aria-hidden="true"
                     />
-                    {formatPercent(Math.abs(uberDelta), Math.abs(uberDelta) < 10 ? 1 : 0)}
+                    {formatPercent(Math.abs(incomeDelta), Math.abs(incomeDelta) < 10 ? 1 : 0)}
                   </span>
                 ) : null}
               </div>
 
-              <div className="uber-main">
-                <span className="metric-label">Ingresos Uber Moto</span>
-                <strong className="uber-value">{formatMoney(summary.uberIncome)}</strong>
-              </div>
-
-              <div className="uber-split">
-                <div className="uber-mini">
-                  <span>Gastos de trabajo</span>
-                  <strong>
-                    {summary.workExpenses > 0
-                      ? `-${formatMoney(summary.workExpenses)}`
-                      : formatMoney(0)}
-                  </strong>
-                </div>
-                <div className="uber-mini uber-mini-highlight">
-                  <span>Ganancia real</span>
-                  <strong className={summary.uberRealProfit < 0 ? 'is-negative' : ''}>
-                    {formatMoney(summary.uberRealProfit)}
-                  </strong>
-                </div>
-              </div>
-
-              <div className="uber-stats">
-                <div className="uber-stat">
-                  <span>
-                    <RouteIcon /> Viajes
-                  </span>
-                  <strong>{summary.uberTrips > 0 ? formatNumber(summary.uberTrips) : '—'}</strong>
-                </div>
-                <div className="uber-stat">
-                  <span>
-                    <Coins size={13} aria-hidden="true" /> Por viaje
-                  </span>
-                  <strong>
-                    {summary.uberTrips > 0 ? formatMoney(Math.round(summary.uberPerTrip)) : '—'}
-                  </strong>
-                </div>
-                <div className="uber-stat">
-                  <span>
-                    <Clock size={13} aria-hidden="true" /> Horas
-                  </span>
-                  <strong>{summary.uberHours > 0 ? formatHours(summary.uberHours) : '—'}</strong>
-                </div>
-                <div className="uber-stat">
-                  <span>
-                    <Timer size={13} aria-hidden="true" /> Por hora
-                  </span>
-                  <strong>
-                    {summary.uberHours > 0 ? formatMoney(Math.round(summary.uberPerHour)) : '—'}
-                  </strong>
-                </div>
-              </div>
-
-              {summary.uberTrips === 0 && summary.uberIncome > 0 ? (
-                <p className="uber-hint">
-                  Agrega los viajes y las horas al registrar para ver tus promedios.
-                </p>
-              ) : null}
-
-              {goal && goal > 0 ? (
-                <div className="goal-block">
-                  <div className="goal-top">
-                    <span>
-                      <Flag size={14} aria-hidden="true" /> Meta Uber Moto
-                    </span>
-                    <strong>{formatPercent(goalPct, 0)}</strong>
+              {summary.income > 0 ? (
+                <>
+                  <div className="income-main-total">
+                    <span className="metric-label">Total ingresos</span>
+                    <strong>{formatMoney(summary.income)}</strong>
                   </div>
                   <div
-                    className="progress"
-                    role="progressbar"
-                    aria-label="Avance de la meta de ingresos Uber Moto"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={Math.round(Math.min(100, Math.max(0, goalPct)))}
+                    className="income-stack-bar"
+                    role="img"
+                    aria-label={`Composición de ingresos: ${incomeDonut
+                      .map((item) => `${item.label} ${formatPercent(item.pct, 0)}`)
+                      .join(', ')}`}
                   >
-                    <span
-                      className={goalPct >= 100 ? 'fill-success' : 'fill-lime'}
-                      style={{ width: `${Math.min(100, Math.max(0, goalPct))}%` }}
-                    />
+                    {incomeDonut.map((item) => (
+                      <span
+                        key={item.id}
+                        style={{
+                          flexGrow: Math.max(item.total, 1),
+                          backgroundColor: item.color,
+                        }}
+                        title={`${item.label}: ${formatMoney(item.total)}`}
+                      />
+                    ))}
                   </div>
-                  <p className="goal-note">
-                    {goalPct >= 100
-                      ? `¡Meta cumplida! Superaste tu meta de ${formatMoney(goal)}.`
-                      : `Llevas ${formatMoney(summary.uberIncome)} de ${formatMoney(goal)}.`}
-                  </p>
-                </div>
+                  <ul className="cat-list income-cat-list">
+                    {incomeDonut.map((item) => (
+                      <li key={item.id} className="cat-item">
+                        <span
+                          className="cat-dot"
+                          style={{ backgroundColor: item.color }}
+                          aria-hidden="true"
+                        />
+                        <span className="cat-name">{item.label}</span>
+                        <span className="cat-pct">{formatPercent(item.pct, 0)}</span>
+                        <span className="cat-amount">{formatMoney(item.total)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
               ) : (
-                <button
-                  type="button"
-                  className="goal-prompt"
-                  onClick={() => onNavigate('settings')}
-                >
-                  <Flag size={15} aria-hidden="true" />
-                  Define tu meta mensual de Uber Moto
-                  <ArrowRight size={15} aria-hidden="true" />
-                </button>
+                <div className="empty-inline">
+                  <span className="empty-inline-icon" aria-hidden="true">
+                    <Wallet size={22} />
+                  </span>
+                  <p>Aún no registras ingresos en {monthLabel(month)}.</p>
+                  <button
+                    type="button"
+                    className="btn btn-soft btn-sm"
+                    onClick={() => onQuickAdd('income')}
+                  >
+                    Registrar ingreso
+                  </button>
+                </div>
               )}
+
+              {hasUberSignal ? (
+                <div className="income-uber-panel">
+                  <div className="income-uber-head">
+                    <span className="uber-icon uber-icon-sm" aria-hidden="true">
+                      <Bike size={19} strokeWidth={2.3} />
+                    </span>
+                    <div className="income-uber-title">
+                      <strong>Uber</strong>
+                      <span>
+                        {summary.uberIncome > 0
+                          ? summary.uberTrips > 0
+                            ? `${formatNumber(summary.uberTrips)} viajes · ${formatHours(summary.uberHours)}`
+                            : 'Ingresos de Uber'
+                          : 'Sin ingresos de Uber este mes'}
+                      </span>
+                    </div>
+                    <span className="income-uber-total">
+                      {formatMoney(summary.uberIncome)}
+                    </span>
+                  </div>
+                  <div className="income-uber-grid">
+                    <div className="perf-item">
+                      <span>Ganancia real</span>
+                      <strong className={summary.uberRealProfit < 0 ? 'is-negative' : ''}>
+                        {formatMoney(summary.uberRealProfit)}
+                      </strong>
+                    </div>
+                    <div className="perf-item">
+                      <span>Gastos de trabajo</span>
+                      <strong>
+                        {summary.workExpenses > 0
+                          ? `-${formatMoney(summary.workExpenses)}`
+                          : formatMoney(0)}
+                      </strong>
+                    </div>
+                    <div className="perf-item">
+                      <span>Viajes</span>
+                      <strong>
+                        {summary.uberTrips > 0 ? formatNumber(summary.uberTrips) : '—'}
+                      </strong>
+                    </div>
+                    <div className="perf-item">
+                      <span>Por viaje</span>
+                      <strong>
+                        {summary.uberTrips > 0
+                          ? formatMoney(Math.round(summary.uberPerTrip))
+                          : '—'}
+                      </strong>
+                    </div>
+                    <div className="perf-item">
+                      <span>Horas</span>
+                      <strong>
+                        {summary.uberHours > 0 ? formatHours(summary.uberHours) : '—'}
+                      </strong>
+                    </div>
+                    <div className="perf-item">
+                      <span>Por hora</span>
+                      <strong>
+                        {summary.uberHours > 0
+                          ? formatMoney(Math.round(summary.uberPerHour))
+                          : '—'}
+                      </strong>
+                    </div>
+                  </div>
+                  {goal && goal > 0 ? (
+                    <div className="goal-block income-uber-goal">
+                      <div className="goal-top">
+                        <span>
+                          <Flag size={14} aria-hidden="true" /> Meta Uber
+                        </span>
+                        <strong>{formatPercent(goalPct, 0)}</strong>
+                      </div>
+                      <div
+                        className="progress"
+                        role="progressbar"
+                        aria-label="Avance de la meta de ingresos de Uber"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={Math.round(Math.min(100, Math.max(0, goalPct)))}
+                      >
+                        <span
+                          className={goalPct >= 100 ? 'fill-success' : 'fill-lime'}
+                          style={{ width: `${Math.min(100, Math.max(0, goalPct))}%` }}
+                        />
+                      </div>
+                      <p className="goal-note">
+                        {goalPct >= 100
+                          ? `¡Meta cumplida! Superaste tu meta de ${formatMoney(goal)}.`
+                          : `Llevas ${formatMoney(summary.uberIncome)} de ${formatMoney(goal)}.`}
+                      </p>
+                    </div>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="income-uber-link"
+                    onClick={() => onNavigate('insights')}
+                  >
+                    Ver rendimiento de Uber en Análisis
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </button>
+                </div>
+              ) : summary.income > 0 ? (
+                <div className="income-uber-nudge">
+                  <span className="income-nudge-icon" aria-hidden="true">
+                    <Bike size={18} />
+                  </span>
+                  <div className="income-nudge-text">
+                    <strong>¿Ganas con Uber?</strong>
+                    <p>
+                      Registra tus ingresos en la categoría Uber y verás aquí tu ganancia real,
+                      viajes y promedios.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-soft btn-sm"
+                    onClick={() => onQuickAdd('uber')}
+                  >
+                    Registrar
+                  </button>
+                </div>
+              ) : null}
             </section>
 
             <section className="card budget-card area-budget" aria-labelledby="budget-title">
@@ -546,7 +634,7 @@ export function Dashboard({
                   </h2>
                   <p className="card-sub">{monthLabelCapitalized(month)}</p>
                 </div>
-                {donut.length > 0 ? (
+                {expenseDonut.length > 0 ? (
                   <button
                     type="button"
                     className="text-btn"
@@ -557,7 +645,7 @@ export function Dashboard({
                   </button>
                 ) : null}
               </div>
-              {donut.length === 0 ? (
+              {expenseDonut.length === 0 ? (
                 <div className="empty-inline">
                   <span className="empty-inline-icon" aria-hidden="true">
                     <ReceiptText size={22} />
@@ -574,17 +662,17 @@ export function Dashboard({
               ) : (
                 <div className="cats-body">
                   <DonutChart
-                    items={donut}
+                    items={expenseDonut}
                     size={116}
                     thickness={15}
                     centerValue={formatCompact(summary.expenses)}
                     centerLabel="Gastos"
-                    ariaLabel={`Gastos por categoría en ${monthLabel(month)}: ${donut
+                    ariaLabel={`Gastos por categoría en ${monthLabel(month)}: ${expenseDonut
                       .map((d) => `${d.label} ${formatPercent(d.pct, 0)}`)
                       .join(', ')}`}
                   />
                   <ul className="cat-list">
-                    {donut.map((item) => (
+                    {expenseDonut.map((item) => (
                       <li key={item.id} className="cat-item">
                         <span
                           className="cat-dot"
@@ -644,20 +732,5 @@ export function Dashboard({
         </>
       )}
     </div>
-  )
-}
-
-function RouteIcon() {
-  return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="6" cy="19" r="2.2" stroke="currentColor" strokeWidth="2" />
-      <circle cx="18" cy="5" r="2.2" stroke="currentColor" strokeWidth="2" />
-      <path
-        d="M8 18h5a4 4 0 0 0 0-8h-2a4 4 0 0 1 0-8h4"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-    </svg>
   )
 }

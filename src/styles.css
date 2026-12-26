@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Ruta · Finanzas Uber Moto
+   Ruta · Finanzas personales
    Hoja de estilos principal (mobile-first, optimizada para iPhone)
    ========================================================================== */
 
@@ -987,7 +987,7 @@ p {
   grid-template-areas:
     'hero'
     'quick'
-    'uber'
+    'income'
     'budget'
     'cats'
     'recent';
@@ -1001,8 +1001,8 @@ p {
   grid-area: quick;
 }
 
-.area-uber {
-  grid-area: uber;
+.area-income {
+  grid-area: income;
 }
 
 .area-budget {
@@ -1253,7 +1253,7 @@ p {
   line-height: 1.3;
 }
 
-/* Uber Moto */
+/* Ingresos de Uber (panel dentro de Ingresos del mes) */
 .uber-card {
   position: relative;
   overflow: hidden;
@@ -1499,6 +1499,235 @@ p {
 .goal-prompt:hover {
   border-color: var(--ink);
   background: #fff;
+}
+
+/* Ingresos del mes (tarjeta principal general) */
+.income-main-card {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.income-main-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.income-main-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--ink);
+  color: var(--lime);
+}
+
+.income-main-head-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.income-main-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.income-main-sub {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 0.71rem;
+}
+
+.income-main-total {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.income-main-total strong {
+  font-size: clamp(1.86rem, 6vw, 2.3rem);
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.income-stack-bar {
+  display: flex;
+  gap: 3px;
+  height: 12px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #edf0ea;
+}
+
+.income-stack-bar > span {
+  display: block;
+  height: 100%;
+  min-width: 6px;
+  border-radius: 999px;
+}
+
+.income-cat-list {
+  margin-top: -2px;
+}
+
+.income-main-card .empty-inline {
+  flex: 1;
+}
+
+.income-uber-panel {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface-2);
+}
+
+.income-uber-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.income-uber-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.income-uber-title strong {
+  font-size: 0.86rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.income-uber-title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 0.67rem;
+  line-height: 1.35;
+}
+
+.income-uber-total {
+  flex: none;
+  font-size: 0.98rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.income-uber-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.income-uber-grid .perf-item {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.income-uber-grid .perf-item strong.is-negative {
+  color: var(--expense);
+}
+
+.income-uber-goal {
+  margin-top: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.income-uber-link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 5px;
+  min-height: 30px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.72rem;
+  font-weight: 750;
+}
+
+.income-uber-link:hover {
+  color: #4f6618;
+}
+
+.income-uber-link svg {
+  transition: transform 0.15s ease;
+}
+
+.income-uber-link:hover svg {
+  transform: translateX(2px);
+}
+
+.income-uber-nudge {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: auto;
+  padding: 11px 12px;
+  border: 1px dashed #c8d2c1;
+  border-radius: 16px;
+  background: #fafbf8;
+}
+
+.income-nudge-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--lime);
+  color: var(--ink);
+}
+
+.income-nudge-text {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.income-nudge-text strong {
+  display: block;
+  font-size: 0.77rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.income-nudge-text p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 0.69rem;
+  line-height: 1.4;
+}
+
+.income-uber-nudge .btn {
+  flex: none;
+  margin-left: auto;
 }
 
 /* Presupuesto */
@@ -3279,7 +3508,9 @@ p {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+  min-width: 0;
   overflow: hidden;
+  overflow-wrap: anywhere;
   font-size: 0.72rem;
   font-weight: 700;
   line-height: 1.18;
@@ -4165,14 +4396,14 @@ input[type='date'].input::-webkit-calendar-picker-indicator {
     grid-template-columns: minmax(0, 1.45fr) minmax(300px, 1fr);
     gap: 18px;
     grid-template-areas:
-      'hero uber'
-      'quick uber'
-      'budget uber'
+      'hero income'
+      'quick income'
+      'budget income'
       'cats recent';
     align-items: stretch;
   }
 
-  .area-uber {
+  .area-income {
     height: 100%;
   }
 

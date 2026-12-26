@@ -16,25 +16,25 @@ const OPTIONS: {
   tone: string
 }[] = [
   {
-    kind: 'uber',
-    title: 'Ingreso Uber Moto',
-    subtitle: 'Viajes, bonos o propinas que recibiste',
-    icon: Bike,
-    tone: 'uber',
-  },
-  {
     kind: 'income',
-    title: 'Otro ingreso',
-    subtitle: 'Salario, negocio, ventas, préstamo…',
+    title: 'Ingreso',
+    subtitle: 'Salario, negocio, ventas, bonos, propinas…',
     icon: Wallet,
     tone: 'income',
   },
   {
     kind: 'expense',
     title: 'Gasto',
-    subtitle: 'Gasolina, alimentación, servicios…',
+    subtitle: 'Comida, arriendo, servicios, gasolina…',
     icon: TrendingDown,
     tone: 'expense',
+  },
+  {
+    kind: 'uber',
+    title: 'Ingreso de Uber',
+    subtitle: 'Viajes, bonos o propinas que recibiste de Uber',
+    icon: Bike,
+    tone: 'uber',
   },
 ]
 

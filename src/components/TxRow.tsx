@@ -25,11 +25,12 @@ function describeTx(tx: Transaction, compact = false): { title: string; meta: st
   const parts: string[] = []
   const hasDescription = tx.description.trim().length > 0
   const isUberIncome = tx.type === 'income' && tx.source === 'uber'
-  // En Uber Moto la categoría "Viajes" es obvia: dar prioridad a viajes y método.
+  // En ingresos de Uber, el título ya dice "Uber" si no hay descripción:
+  // evitar duplicarlo y dar prioridad a viajes, método y fecha.
   if (hasDescription && !isUberIncome) parts.push(category.label)
   if (tx.type === 'income') {
     if (isUberIncome) {
-      parts.push('Uber Moto')
+      if (hasDescription) parts.push('Uber')
       if (tx.trips) parts.push(`${tx.trips} ${pluralize(tx.trips, 'viaje', 'viajes')}`)
     } else if (!hasDescription) {
       parts.push(domainLabel(tx))

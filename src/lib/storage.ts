@@ -138,7 +138,8 @@ export async function loadSnapshot(): Promise<LoadResult> {
   let idbOk = false
   try {
     const db = await getDB()
-    idbTxs = (await db.getAll(STORE)) as Transaction[]
+    const raw = (await db.getAll(STORE)) as unknown[]
+    idbTxs = normalizeTransactions(raw).transactions
     idbOk = true
   } catch (error) {
     console.warn('IndexedDB no disponible; se usará la copia local.', error)

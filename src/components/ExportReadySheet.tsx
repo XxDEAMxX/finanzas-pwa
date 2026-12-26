@@ -17,7 +17,7 @@ interface ExportReadySheetProps {
   onClose: () => void
 }
 
-const SHEETS = ['Resumen', 'Movimientos', 'Uber Moto', 'Mensual', 'Categorías']
+const SHEETS = ['Resumen', 'Movimientos', 'Uber', 'Mensual', 'Categorías']
 
 /**
  * En iPhone, generar el Excel y compartirlo en el mismo toque no es confiable

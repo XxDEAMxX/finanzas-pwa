@@ -38,11 +38,7 @@ export async function pickMethod(page, label) {
 export async function addTransaction(page, tx) {
   await openTxFromQuick(page, tx.kind);
   if (tx.kind === 'expense' && tx.scope === 'work') {
-    await clickSeg(page, 'Trabajo Uber Moto');
-  }
-  if (tx.kind === 'income' && tx.source === 'other') {
-    await clickSeg(page, 'Otro ingreso');
-    await page.waitForTimeout(100);
+    await clickSeg(page, 'Trabajo Uber');
   }
   if (tx.category) {
     await pickCategory(page, tx.category);

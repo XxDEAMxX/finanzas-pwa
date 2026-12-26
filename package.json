@@ -1,7 +1,7 @@
 {
   "name": "ruta-finanzas",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
@@ -36,5 +36,5 @@
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
   },
-  "description": "Ruta · PWA de finanzas personales y Uber Moto (offline, local-first, exportación a Excel)."
+  "description": "Ruta · PWA de finanzas personales (gastos e ingresos, Uber opcional, offline, local-first, exportación a Excel)."
 }

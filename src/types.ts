@@ -19,13 +19,13 @@ export interface Transaction {
   category: string
   description: string
   paymentMethod: PaymentMethod
-  /** Solo ingresos: Uber Moto u otro ingreso. */
+  /** Solo ingresos: Uber u otro ingreso. */
   source?: IncomeSource
-  /** Solo gastos: personal o del trabajo (Uber Moto). */
+  /** Solo gastos: personal o del trabajo (Uber). */
   scope?: ExpenseScope
-  /** Solo ingresos Uber Moto: viajes realizados. */
+  /** Solo ingresos de Uber: viajes realizados. */
   trips?: number
-  /** Solo ingresos Uber Moto: horas conectado. */
+  /** Solo ingresos de Uber: horas conectado. */
   hours?: number
   createdAt: string
   updatedAt: string
@@ -35,7 +35,7 @@ export interface Settings {
   userName: string
   /** Presupuesto mensual de gastos totales. null = sin presupuesto. */
   monthlyBudget: number | null
-  /** Meta mensual de ingresos Uber Moto. null = sin meta. */
+  /** Meta mensual de ingresos de Uber. null = sin meta. */
   uberGoal: number | null
 }
 

@@ -205,7 +205,7 @@ function subtitleText(settings: Settings, count: number): string {
   const who = settings.userName ? `Reporte de ${settings.userName} · ` : ''
   const now = formatDateTime(new Date().toISOString())
   const movements = `${formatNumber(count)} ${count === 1 ? 'movimiento' : 'movimientos'}`
-  return `${who}Generado el ${now} · ${movements} · 5 hojas: Resumen, Movimientos, Uber Moto, Mensual y Categorías`
+  return `${who}Generado el ${now} · ${movements} · 5 hojas: Resumen, Movimientos, Uber, Mensual y Categorías`
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -246,7 +246,7 @@ function buildResumen(wb: any, transactions: Transaction[], settings: Settings) 
     color?: string
     highlight?: boolean
   }[] = [
-    { label: 'Total ingresos', value: all.income, fmt: MONEY_FMT, note: 'Ingresos Uber Moto + otros ingresos' },
+    { label: 'Total ingresos', value: all.income, fmt: MONEY_FMT, note: 'Ingresos de Uber + otros ingresos' },
     { label: 'Total gastos', value: all.expenses, fmt: MONEY_FMT, note: 'Gastos de trabajo + gastos personales' },
     {
       label: 'Balance neto',
@@ -256,31 +256,31 @@ function buildResumen(wb: any, transactions: Transaction[], settings: Settings) 
       color: all.balance < 0 ? C.expense : C.income,
       highlight: true,
     },
-    { label: 'Ingresos Uber Moto', value: all.uberIncome, fmt: MONEY_FMT, note: 'Monto neto recibido por viajes, bonos y propinas' },
+    { label: 'Ingresos Uber', value: all.uberIncome, fmt: MONEY_FMT, note: 'Monto neto recibido por viajes, bonos y propinas de Uber' },
     { label: 'Otros ingresos', value: all.otherIncome, fmt: MONEY_FMT, note: 'Salario, negocio, ventas, préstamos, regalos u otros' },
     { label: 'Gastos de trabajo', value: all.workExpenses, fmt: MONEY_FMT, note: 'Gasolina, mantenimiento, peajes, SOAT, etc.' },
     { label: 'Gastos personales', value: all.personalExpenses, fmt: MONEY_FMT, note: 'Alimentación, arriendo, servicios, ocio, etc.' },
     {
-      label: 'Ganancia real Uber Moto',
+      label: 'Ganancia real Uber',
       value: all.uberRealProfit,
       fmt: MONEY_FMT,
-      note: 'Ingresos Uber Moto menos gastos de trabajo',
+      note: 'Ingresos de Uber menos gastos de trabajo',
       color: all.uberRealProfit < 0 ? C.expense : C.income,
       highlight: true,
     },
-    { label: 'Viajes Uber Moto', value: all.uberTrips, fmt: INT_FMT, note: 'Total de viajes registrados' },
+    { label: 'Viajes Uber', value: all.uberTrips, fmt: INT_FMT, note: 'Total de viajes registrados' },
     {
       label: 'Ingreso promedio por viaje',
       value: all.uberTrips > 0 ? Math.round(all.uberPerTrip) : '—',
       fmt: all.uberTrips > 0 ? MONEY_FMT : undefined,
-      note: 'Ingresos Uber Moto ÷ viajes registrados',
+      note: 'Ingresos de Uber ÷ viajes registrados',
     },
-    { label: 'Horas conectado', value: all.uberHours, fmt: DEC_FMT, note: 'Horas registradas en tus ingresos Uber Moto' },
+    { label: 'Horas conectado', value: all.uberHours, fmt: DEC_FMT, note: 'Horas registradas en tus ingresos de Uber' },
     {
       label: 'Ingreso promedio por hora',
       value: all.uberHours > 0 ? Math.round(all.uberPerHour) : '—',
       fmt: all.uberHours > 0 ? MONEY_FMT : undefined,
-      note: 'Ingresos Uber Moto ÷ horas registradas',
+      note: 'Ingresos de Uber ÷ horas registradas',
     },
     {
       label: 'Tasa de ahorro',
@@ -324,7 +324,7 @@ function buildResumen(wb: any, transactions: Transaction[], settings: Settings) 
       const fill = rowFill(idx)
       paintRange(ws, r, 1, 5, fill)
       dataCell(ws, r, 1, item.category.label, { bold: true, fill })
-      dataCell(ws, r, 2, item.category.scope === 'work' ? 'Trabajo · Uber Moto' : 'Personal', { fill, color: C.muted })
+      dataCell(ws, r, 2, item.category.scope === 'work' ? 'Trabajo · Uber' : 'Personal', { fill, color: C.muted })
       dataCell(ws, r, 3, item.total, { numFmt: MONEY_FMT, align: 'right', fill })
       dataCell(ws, r, 4, item.pct / 100, { numFmt: PCT_FMT, align: 'center', fill })
       dataCell(ws, r, 5, item.count, { numFmt: INT_FMT, align: 'center', fill })
@@ -351,7 +351,7 @@ function buildResumen(wb: any, transactions: Transaction[], settings: Settings) 
       const fill = rowFill(idx)
       paintRange(ws, r, 1, 5, fill)
       dataCell(ws, r, 1, item.category.label, { bold: true, fill })
-      dataCell(ws, r, 2, item.category.source === 'uber' ? 'Uber Moto' : 'Otro ingreso', { fill, color: C.muted })
+      dataCell(ws, r, 2, item.category.source === 'uber' ? 'Uber' : 'Otro ingreso', { fill, color: C.muted })
       dataCell(ws, r, 3, item.total, { numFmt: MONEY_FMT, align: 'right', fill })
       dataCell(ws, r, 4, item.pct / 100, { numFmt: PCT_FMT, align: 'center', fill })
       dataCell(ws, r, 5, item.count, { numFmt: INT_FMT, align: 'center', fill })
@@ -478,10 +478,10 @@ function buildMovimientos(wb: any, transactions: Transaction[]) {
 }
 
 // ─────────────────────────────────────────────────────────────────────
-// Hoja 3 · Uber Moto
+// Hoja 3 · Uber
 // ─────────────────────────────────────────────────────────────────────
 function buildUber(wb: any, transactions: Transaction[]) {
-  const ws = wb.addWorksheet('Uber Moto', {
+  const ws = wb.addWorksheet('Uber', {
     views: [{ showGridLines: false }],
     pageSetup: { orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
   })
@@ -498,8 +498,8 @@ function buildUber(wb: any, transactions: Transaction[]) {
   ]
   titleBlock(
     ws,
-    'Uber Moto · Detalle y rentabilidad',
-    'Ingresos Uber Moto, gastos de trabajo y ganancia real · Montos en pesos colombianos (COP)',
+    'Uber · Detalle y rentabilidad',
+    'Ingresos de Uber, gastos de trabajo y ganancia real · Montos en pesos colombianos (COP)',
     8,
   )
 
@@ -513,10 +513,10 @@ function buildUber(wb: any, transactions: Transaction[]) {
   const margin = all.uberIncome > 0 ? (all.uberRealProfit / all.uberIncome) * 100 : 0
 
   let r = 5
-  sectionTitle(ws, r, 'Indicadores Uber Moto · todos los meses', 8)
+  sectionTitle(ws, r, 'Indicadores de Uber · todos los meses', 8)
   r += 1
   const kpis: { label: string; value: number | string; fmt?: string; color?: string; highlight?: boolean }[] = [
-    { label: 'Ingresos Uber Moto', value: all.uberIncome, fmt: MONEY_FMT, color: C.income },
+    { label: 'Ingresos Uber', value: all.uberIncome, fmt: MONEY_FMT, color: C.income },
     { label: 'Viajes realizados', value: all.uberTrips, fmt: INT_FMT },
     {
       label: 'Ingreso promedio por viaje',
@@ -531,7 +531,7 @@ function buildUber(wb: any, transactions: Transaction[]) {
     },
     { label: 'Gastos de trabajo', value: all.workExpenses, fmt: MONEY_FMT },
     {
-      label: 'Ganancia real Uber Moto',
+      label: 'Ganancia real Uber',
       value: all.uberRealProfit,
       fmt: MONEY_FMT,
       color: all.uberRealProfit < 0 ? C.expense : C.income,
@@ -563,7 +563,7 @@ function buildUber(wb: any, transactions: Transaction[]) {
   })
 
   r += 1
-  sectionTitle(ws, r, `Ingresos Uber Moto · ${formatNumber(uberIncomeTxs.length)} ${uberIncomeTxs.length === 1 ? 'registro' : 'registros'}`, 8)
+  sectionTitle(ws, r, `Ingresos de Uber · ${formatNumber(uberIncomeTxs.length)} ${uberIncomeTxs.length === 1 ? 'registro' : 'registros'}`, 8)
   r += 1
   headerRow(ws, r, [
     'Fecha',
@@ -577,7 +577,7 @@ function buildUber(wb: any, transactions: Transaction[]) {
   ])
   r += 1
   if (uberIncomeTxs.length === 0) {
-    emptyMessage(ws, r, 8, 'Sin ingresos Uber Moto registrados.')
+    emptyMessage(ws, r, 8, 'Sin ingresos de Uber registrados.')
     r += 1
   } else {
     const tableStart = r
@@ -602,7 +602,7 @@ function buildUber(wb: any, transactions: Transaction[]) {
     })
     const tableEnd = r - 1
     styleTotalRow(ws, r, 8)
-    totalLabelCell(ws, r, 'TOTAL INGRESOS UBER MOTO', 1, 4)
+    totalLabelCell(ws, r, 'TOTAL INGRESOS DE UBER', 1, 4)
     totalValueCell(
       ws,
       r,
@@ -636,7 +636,7 @@ function buildUber(wb: any, transactions: Transaction[]) {
   }
 
   r += 1
-  sectionTitle(ws, r, `Gastos de trabajo (Uber Moto) · ${formatNumber(workExpenseTxs.length)} ${workExpenseTxs.length === 1 ? 'registro' : 'registros'}`, 8)
+  sectionTitle(ws, r, `Gastos de trabajo (Uber) · ${formatNumber(workExpenseTxs.length)} ${workExpenseTxs.length === 1 ? 'registro' : 'registros'}`, 8)
   r += 1
   headerRow(ws, r, ['Fecha', 'Categoría', 'Descripción', 'Método de pago', 'Monto (COP)'])
   r += 1
@@ -695,7 +695,7 @@ function buildMensual(wb: any, transactions: Transaction[]) {
   titleBlock(
     ws,
     'Resumen mensual',
-    'Comparativo mes a mes de todos tus ingresos, gastos y rendimiento Uber Moto · Montos en COP',
+    'Comparativo mes a mes de todos tus ingresos, gastos y rendimiento Uber · Montos en COP',
     13,
   )
   headerRow(ws, 4, [
@@ -851,15 +851,15 @@ export function buildWorkbook(
   transactions: Transaction[],
   settings: Settings,
 ): void {
-  workbook.creator = 'Ruta · Finanzas Uber Moto'
+  workbook.creator = 'Ruta · Finanzas personales'
   workbook.lastModifiedBy = 'Ruta'
   workbook.created = new Date()
   workbook.modified = new Date()
   workbook.title = 'Reporte financiero Ruta'
-  workbook.subject = 'Ingresos, gastos y rentabilidad Uber Moto'
+  workbook.subject = 'Ingresos, gastos y rendimiento Uber'
   workbook.description =
     'Reporte generado localmente por Ruta. Montos en pesos colombianos (COP).'
-  workbook.keywords = 'finanzas, uber moto, ingresos, gastos, contabilidad'
+  workbook.keywords = 'finanzas personales, uber, ingresos, gastos, contabilidad'
   workbook.calcProperties.fullCalcOnLoad = true
 
   buildResumen(workbook, transactions, settings)
@@ -897,7 +897,7 @@ export async function createExcelFile(
 export const EXCEL_SHEETS = [
   'Resumen',
   'Movimientos',
-  'Uber Moto',
+  'Uber',
   'Mensual',
   'Categorías',
 ] as const

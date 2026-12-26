@@ -86,17 +86,33 @@ describe('normalizeTransaction', () => {
     expect(result?.createdAt).toBeTruthy()
   })
 
-  it('infiere origen y corrige categorías incoherentes', () => {
-    const uber = normalizeTransaction({ type: 'income', amount: 50000, date: '2026-12-01', category: 'salario' })
-    expect(uber).toMatchObject({ source: 'other', category: 'salario' })
-    const unknown = normalizeTransaction({ type: 'income', amount: 50000, date: '2026-12-01', category: 'no_existe' })
-    expect(unknown).toMatchObject({ source: 'other', category: 'otros_ingresos' })
+  it('la categoría válida define origen/ámbito y migra categorías antiguas', () => {
+    const salario = normalizeTransaction({ type: 'income', amount: 50000, date: '2026-12-01', category: 'salario' })
+    expect(salario).toMatchObject({ source: 'other', category: 'salario' })
 
-    const uber2 = normalizeTransaction({ type: 'income', amount: 50000, date: '2026-12-01', source: 'uber', category: 'salario' })
-    expect(uber2).toMatchObject({ source: 'uber', category: 'uber_viajes' })
+    const unknownOther = normalizeTransaction({ type: 'income', amount: 50000, date: '2026-12-01', category: 'no_existe' })
+    expect(unknownOther).toMatchObject({ source: 'other', category: 'otros_ingresos' })
+
+    const unknownUber = normalizeTransaction({ type: 'income', amount: 50000, date: '2026-12-01', source: 'uber', category: 'no_existe', trips: 5 })
+    expect(unknownUber).toMatchObject({ source: 'uber', category: 'uber_viajes', trips: 5 })
+
+    // Aunque el origen venga mal, la categoría Uber manda.
+    const uber = normalizeTransaction({ type: 'income', amount: 50000, date: '2026-12-01', source: 'other', category: 'uber_viajes' })
+    expect(uber).toMatchObject({ source: 'uber', category: 'uber_viajes' })
+
+    // Categorías de versiones anteriores (bonos/propinas de Uber) pasan a generales.
+    const legacy = normalizeTransaction({
+      type: 'income', amount: 30000, date: '2026-12-20', source: 'uber', category: 'uber_bonos', trips: 10, hours: 5,
+    })
+    expect(legacy).toMatchObject({ source: 'other', category: 'bonos' })
+    expect(legacy?.trips).toBeUndefined()
+    expect(legacy?.hours).toBeUndefined()
 
     const work = normalizeTransaction({ type: 'expense', amount: 50000, date: '2026-12-01', category: 'alimentacion', scope: 'work' })
-    expect(work).toMatchObject({ scope: 'work', category: 'otros_trabajo' })
+    expect(work).toMatchObject({ scope: 'personal', category: 'alimentacion' })
+
+    const unknownWork = normalizeTransaction({ type: 'expense', amount: 50000, date: '2026-12-01', category: 'no_existe', scope: 'work' })
+    expect(unknownWork).toMatchObject({ scope: 'work', category: 'otros_trabajo' })
   })
 
   it('limita viajes y horas del ingreso Uber', () => {

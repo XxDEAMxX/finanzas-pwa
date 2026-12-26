@@ -259,7 +259,7 @@ export default function App() {
       if (exists) {
         showToast('Movimiento actualizado')
       } else if (tx.type === 'income') {
-        showToast(tx.source === 'uber' ? 'Ingreso Uber Moto registrado' : 'Ingreso registrado')
+        showToast(tx.source === 'uber' ? 'Ingreso de Uber registrado' : 'Ingreso registrado')
       } else {
         showToast('Gasto registrado')
       }

@@ -162,7 +162,7 @@ export function Insights({
           <p className="page-eyebrow">Análisis</p>
           <h1 className="page-title">Tus números en detalle</h1>
           <p className="page-sub">
-            Entiende en qué se va la plata y cuánto te deja realmente Uber Moto.
+            Entiende en qué se va la plata y cuánto te queda después de todos tus gastos.
           </p>
         </div>
       </header>
@@ -178,7 +178,7 @@ export function Insights({
             <h2 id="insights-empty-title">Sin datos en {monthLabel(month)}</h2>
             <p>
               Registra ingresos y gastos de este mes para ver tus indicadores, la distribución
-              de gastos y el rendimiento de Uber Moto.
+              de gastos, tu tendencia y el rendimiento de Uber si lo usas.
             </p>
             <div className="empty-state-actions">
               <button type="button" className="btn btn-primary" onClick={onOpenQuickAdd}>
@@ -305,7 +305,7 @@ export function Insights({
                   </span>
                   <div>
                     <h2 id="uber-perf-title" className="card-title">
-                      Rendimiento Uber Moto
+                      Rendimiento Uber
                     </h2>
                     <p className="card-sub">{monthLabelCapitalized(month)}</p>
                   </div>
@@ -317,20 +317,20 @@ export function Insights({
                   <span className="empty-inline-icon" aria-hidden="true">
                     <Bike size={22} />
                   </span>
-                  <p>Aún no registras ingresos Uber Moto en {monthLabel(month)}.</p>
+                  <p>Sin ingresos de Uber en {monthLabel(month)}.</p>
                   <button type="button" className="btn btn-soft btn-sm" onClick={onOpenQuickAdd}>
-                    Registrar Uber Moto
+                    Registrar Uber
                   </button>
                 </div>
               ) : (
                 <>
                   <div className="perf-hero">
                     <div>
-                      <span className="metric-label">Ganancia real del mes</span>
+                      <span className="metric-label">Ganancia real de Uber</span>
                       <strong className={summary.uberRealProfit < 0 ? 'is-negative' : ''}>
                         {formatMoney(summary.uberRealProfit)}
                       </strong>
-                      <p>Ingresos Uber Moto menos gastos de trabajo</p>
+                      <p>Ingresos de Uber menos gastos de trabajo</p>
                     </div>
                     {percentChange(summary.uberIncome, previous.uberIncome) !== null ? (
                       <DeltaNote
@@ -395,7 +395,7 @@ export function Insights({
                     <div
                       className="progress"
                       role="progressbar"
-                      aria-label="Margen real de Uber Moto"
+                      aria-label="Margen real de Uber"
                       aria-valuemin={0}
                       aria-valuemax={100}
                       aria-valuenow={Math.round(Math.min(100, Math.max(0, marginPct)))}
@@ -405,7 +405,7 @@ export function Insights({
                         style={{ width: `${Math.min(100, Math.max(0, marginPct))}%` }}
                       />
                     </div>
-                    <p className="margin-note">Ganancia real ÷ ingresos Uber Moto</p>
+                    <p className="margin-note">Ganancia real ÷ ingresos de Uber</p>
                   </div>
                 </>
               )}
@@ -435,7 +435,7 @@ export function Insights({
                   <div
                     className="split-bar"
                     role="img"
-                    aria-label={`Ingresos: Uber Moto ${formatPercent(
+                    aria-label={`Ingresos: Uber ${formatPercent(
                       uberIncomePct,
                       0,
                     )}, otros ingresos ${formatPercent(otherIncomePct, 0)}`}
@@ -457,7 +457,7 @@ export function Insights({
                     <li>
                       <span className="mix-dot mix-uber" aria-hidden="true" />
                       <div className="mix-main">
-                        <strong>Uber Moto</strong>
+                        <strong>Uber</strong>
                         <small>{formatMoney(summary.uberIncome)}</small>
                       </div>
                       <span className="mix-pct">{formatPercent(uberIncomePct, 0)}</span>
@@ -482,8 +482,9 @@ export function Insights({
 
           <p className="insights-note">
             <ArrowRight size={14} aria-hidden="true" />
-            Los gastos de trabajo son gasolina, mantenimiento, peajes, SOAT y otros que
-            registres como “Trabajo Uber Moto”.
+            Los gastos de trabajo (gasolina, mantenimiento, peajes, SOAT y otros que
+            registres como “Trabajo Uber”) se descuentan de tus ingresos de Uber para
+            calcular tu ganancia real.
           </p>
         </>
       )}
