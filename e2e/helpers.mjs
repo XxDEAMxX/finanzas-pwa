@@ -47,12 +47,6 @@ export async function addTransaction(page, tx) {
   if (tx.date) {
     await page.locator('.tx-sheet input[type="date"]').fill(tx.date);
   }
-  if (tx.trips !== undefined) {
-    await page.locator('.tx-sheet input[placeholder="Ej: 12"]').fill(String(tx.trips));
-  }
-  if (tx.hours !== undefined) {
-    await page.locator('.tx-sheet input[placeholder="Ej: 6,5"]').fill(String(tx.hours));
-  }
   if (tx.method) {
     await pickMethod(page, tx.method);
   }

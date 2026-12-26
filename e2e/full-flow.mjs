@@ -175,9 +175,10 @@ for (const expected of ['$ 1.287.000', '$ 1.060.400', '$ 226.600', '18%', '30%']
   assert.ok(kpiText.includes(expected), `KPIs deben incluir "${expected}" → ${kpiText}`);
 }
 const perfText = await text('.uber-perf-card');
-for (const expected of ['$ 494.600', '$ 637.000', '-$ 142.400', '49', '$ 13.000', '26 h', '$ 24.500', '78%']) {
+for (const expected of ['$ 494.600', '$ 637.000', '-$ 142.400', 'Viajes4', '$ 159.250', '78%']) {
   assert.ok(perfText.includes(expected), `rendimiento Uber debe incluir "${expected}" → ${perfText}`);
 }
+assert.ok(!perfText.includes('Horas') && !perfText.includes('por hora'), 'sin métricas de horas: ' + perfText);
 const incomeMixText = await text('.income-mix-list');
 assert.ok(incomeMixText.includes('Uber') && incomeMixText.includes('$ 637.000') && incomeMixText.includes('49%'));
 assert.ok(incomeMixText.includes('Otros ingresos') && incomeMixText.includes('$ 650.000') && incomeMixText.includes('51%'));

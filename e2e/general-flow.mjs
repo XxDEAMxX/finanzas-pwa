@@ -57,17 +57,18 @@ assert.ok(budgetEmpty.includes('Presupuesto mensual') && budgetEmpty.includes('D
 await goTab('Inicio');
 await page.waitForTimeout(250);
 
-// 3. Quick "Ingreso de Uber": la categoría Uber está preseleccionada y muestra Viajes/Horas
+// 3. Quick "Viaje de Uber": la categoría Uber está preseleccionada y no pide viajes/horas
 await page.locator('.fab').click();
 await page.waitForSelector('.quick-add-sheet');
 const quickText = await text('.quick-add-sheet');
-assert.ok(quickText.indexOf('Ingreso') < quickText.indexOf('Ingreso de Uber'), 'primero lo general, luego Uber');
+assert.ok(quickText.indexOf('Ingreso') < quickText.indexOf('Viaje de Uber'), 'primero lo general, luego Uber');
 await page.locator('.quick-option-uber').click();
 await page.waitForSelector('.tx-sheet');
 assert.equal(await page.locator('.tx-sheet .cat-chip.is-selected', { hasText: 'Uber' }).count(), 1, 'Uber preseleccionada');
 await page.locator('.tx-sheet .amount-field input').fill('185000');
-await page.locator('.tx-sheet input[placeholder="Ej: 12"]').fill('10');
-await page.locator('.tx-sheet input[placeholder="Ej: 6,5"]').fill('4');
+assert.equal(await page.locator('.tx-sheet input[placeholder="Ej: 12"]').count(), 0, 'sin campo Viajes');
+assert.equal(await page.locator('.tx-sheet input[placeholder="Ej: 6,5"]').count(), 0, 'sin campo Horas');
+assert.ok((await text('.tx-sheet')).includes('cuenta como un viaje'), 'pista de conteo automático');
 await page.locator('.tx-sheet input[maxlength="140"]').fill('Turno de la noche');
 await page.locator('.tx-sheet button[type=submit]').click();
 await page.waitForSelector('.tx-sheet', { state: 'detached' });
@@ -77,25 +78,25 @@ assert.equal(await page.locator('.home-grid .income-uber-panel').count(), 0, 'In
 await goTab('Análisis');
 await page.waitForTimeout(400);
 let perfText = await text('.uber-perf-card');
-for (const expected of ['GANANCIA REAL DE UBER', '$ 185.000', '10', '$ 18.500', '4 h', '$ 46.250']) {
+for (const expected of ['GANANCIA REAL DE UBER', '$ 185.000', 'Viajes 1', '$ 185.000', '100%']) {
   assert.ok(perfText.includes(expected), `rendimiento Uber debe incluir "${expected}" → ${perfText}`);
 }
+assert.ok(!perfText.includes('Horas') && !perfText.includes('por hora'), 'sin horas: ' + perfText);
 let mixText = await text('.income-mix-list');
 assert.ok(mixText.includes('Uber') && mixText.includes('$ 185.000') && mixText.includes('27%'), 'mix Uber: ' + mixText);
 assert.ok(mixText.includes('Otros ingresos') && mixText.includes('$ 500.000') && mixText.includes('73%'), 'mix otros: ' + mixText);
 await goTab('Inicio');
 await page.waitForTimeout(250);
 
-// 4. Editar el salario y convertirlo en Uber: aparecen campos, se guarda origen Uber
+// 4. Editar el salario y convertirlo en Uber: se guarda como un viaje más
 await page.locator('.bottom-nav .bnav-item', { hasText: 'Movimientos' }).click();
 await page.waitForTimeout(300);
 await page.locator('.tx-row', { hasText: 'Quincena' }).click();
 await page.waitForSelector('.tx-sheet');
 assert.equal(await page.locator('.tx-sheet input[placeholder="Ej: 12"]').count(), 0);
 await page.locator('.tx-sheet .cat-chip', { hasText: 'Uber' }).click();
-assert.equal(await page.locator('.tx-sheet input[placeholder="Ej: 12"]').count(), 1, 'campos Uber al elegir categoría');
-await page.locator('.tx-sheet input[placeholder="Ej: 12"]').fill('20');
-await page.locator('.tx-sheet input[placeholder="Ej: 6,5"]').fill('5');
+assert.equal(await page.locator('.tx-sheet input[placeholder="Ej: 12"]').count(), 0, 'Uber no pide viajes');
+assert.ok((await text('.tx-sheet')).includes('cuenta como un viaje'), 'pista de viaje automático');
 await page.locator('.tx-sheet button[type=submit]').click();
 await page.waitForSelector('.tx-sheet', { state: 'detached' });
 await page.waitForTimeout(400);
@@ -106,7 +107,7 @@ assert.equal(await page.locator('.home-grid .income-main-card').count(), 0, 'Ini
 await goTab('Análisis');
 await page.waitForTimeout(450);
 perfText = await text('.uber-perf-card');
-for (const expected of ['$ 685.000', '30', '$ 22.833', '9 h', '$ 76.111']) {
+for (const expected of ['$ 685.000', 'Viajes 2', '$ 342.500', '100%']) {
   assert.ok(perfText.includes(expected), `Uber tras convertir debe incluir "${expected}" → ${perfText}`);
 }
 mixText = await text('.income-mix-list');
@@ -117,23 +118,24 @@ const backup = await page.evaluate(() => JSON.parse(localStorage.getItem('ruta:b
 const quincena = backup.transactions.find((t) => t.description === 'Quincena');
 assert.equal(quincena.category, 'uber_viajes');
 assert.equal(quincena.source, 'uber');
-assert.equal(quincena.trips, 20);
-assert.equal(quincena.hours, 5);
+assert.equal(quincena.trips, undefined);
+assert.equal(quincena.hours, undefined);
 
-// 5. Convertir el Uber de vuelta a "Bonos": desaparecen viajes/horas y baja el total Uber
+// 5. Convertir el Uber de vuelta a "Bonos": baja el número de viajes y el total Uber
 await page.locator('.bottom-nav .bnav-item', { hasText: 'Movimientos' }).click();
 await page.waitForTimeout(300);
 await page.locator('.tx-row', { hasText: 'Turno de la noche' }).click();
 await page.waitForSelector('.tx-sheet');
 await page.locator('.tx-sheet .cat-chip', { hasText: 'Bonos' }).click();
 assert.equal(await page.locator('.tx-sheet input[placeholder="Ej: 12"]').count(), 0, 'Bonos no muestra campos de Uber');
+assert.ok(!(await text('.tx-sheet')).includes('cuenta como un viaje'), 'sin pista de viaje en Bonos');
 await page.locator('.tx-sheet button[type=submit]').click();
 await page.waitForSelector('.tx-sheet', { state: 'detached' });
 await page.waitForTimeout(400);
 await goTab('Análisis');
 await page.waitForTimeout(450);
 perfText = await text('.uber-perf-card');
-for (const expected of ['$ 500.000', '20', '$ 25.000', '5 h', '$ 100.000']) {
+for (const expected of ['$ 500.000', 'Viajes 1', '$ 500.000', '100%']) {
   assert.ok(perfText.includes(expected), `Uber restante debe incluir "${expected}" → ${perfText}`);
 }
 mixText = await text('.income-mix-list');

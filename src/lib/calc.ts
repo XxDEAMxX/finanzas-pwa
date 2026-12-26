@@ -16,12 +16,10 @@ export interface MonthSummary {
   personalExpenses: number
   /** Ingresos de Uber menos gastos de trabajo. */
   uberRealProfit: number
+  /** Número de viajes de Uber (cada ingreso de Uber cuenta como un viaje). */
   uberTrips: number
-  uberHours: number
   /** Ingreso de Uber promedio por viaje (0 si no hay viajes). */
   uberPerTrip: number
-  /** Ingreso de Uber promedio por hora (0 si no hay horas). */
-  uberPerHour: number
   /** (Balance / Ingresos) * 100. */
   savingsRate: number
   count: number
@@ -65,9 +63,7 @@ export function summarize(
     personalExpenses: 0,
     uberRealProfit: 0,
     uberTrips: 0,
-    uberHours: 0,
     uberPerTrip: 0,
-    uberPerHour: 0,
     savingsRate: 0,
     count: transactions.length,
   }
@@ -77,8 +73,7 @@ export function summarize(
       summary.income += tx.amount
       if (tx.source === 'uber') {
         summary.uberIncome += tx.amount
-        summary.uberTrips += tx.trips ?? 0
-        summary.uberHours += tx.hours ?? 0
+        summary.uberTrips += 1
       } else {
         summary.otherIncome += tx.amount
       }
@@ -92,9 +87,7 @@ export function summarize(
   summary.balance = summary.income - summary.expenses
   summary.uberRealProfit = summary.uberIncome - summary.workExpenses
   summary.uberPerTrip = summary.uberTrips > 0 ? summary.uberIncome / summary.uberTrips : 0
-  summary.uberPerHour = summary.uberHours > 0 ? summary.uberIncome / summary.uberHours : 0
   summary.savingsRate = summary.income > 0 ? (summary.balance / summary.income) * 100 : 0
-  summary.uberHours = Math.round(summary.uberHours * 100) / 100
   return summary
 }
 

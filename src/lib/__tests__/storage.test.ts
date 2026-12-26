@@ -43,8 +43,6 @@ const TX_A: Transaction = {
   description: 'Turno',
   paymentMethod: 'transferencia',
   source: 'uber',
-  trips: 14,
-  hours: 7.5,
   createdAt: '2026-12-23T15:00:00.000Z',
   updatedAt: '2026-12-23T15:00:00.000Z',
 }

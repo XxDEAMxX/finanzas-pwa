@@ -7,7 +7,7 @@ import {
 } from '../lib/categories'
 import { hexToRgba } from '../lib/color'
 import { dateShortNoWeekday } from '../lib/dates'
-import { formatSignedMoney, pluralize } from '../lib/format'
+import { formatSignedMoney } from '../lib/format'
 
 interface TxRowProps {
   tx: Transaction
@@ -31,7 +31,6 @@ function describeTx(tx: Transaction, compact = false): { title: string; meta: st
   if (tx.type === 'income') {
     if (isUberIncome) {
       if (hasDescription) parts.push('Uber')
-      if (tx.trips) parts.push(`${tx.trips} ${pluralize(tx.trips, 'viaje', 'viajes')}`)
     } else if (!hasDescription) {
       parts.push(domainLabel(tx))
     }

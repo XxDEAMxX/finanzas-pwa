@@ -19,8 +19,6 @@ const baseTx: Transaction = {
   description: 'Turno de la mañana',
   paymentMethod: 'transferencia',
   source: 'uber',
-  trips: 14,
-  hours: 7.5,
   createdAt: '2026-12-23T15:00:00.000Z',
   updatedAt: '2026-12-23T15:00:00.000Z',
 }
@@ -104,7 +102,9 @@ describe('normalizeTransaction', () => {
     expect(unknownOther).toMatchObject({ source: 'other', category: 'otros_ingresos' })
 
     const unknownUber = normalizeTransaction({ type: 'income', amount: 50000, date: '2026-12-01', source: 'uber', category: 'no_existe', trips: 5 })
-    expect(unknownUber).toMatchObject({ source: 'uber', category: 'uber_viajes', trips: 5 })
+    expect(unknownUber).toMatchObject({ source: 'uber', category: 'uber_viajes' })
+    expect(unknownUber?.trips).toBeUndefined()
+    expect(unknownUber?.hours).toBeUndefined()
 
     // Aunque el origen venga mal, la categoría Uber manda.
     const uber = normalizeTransaction({ type: 'income', amount: 50000, date: '2026-12-01', source: 'other', category: 'uber_viajes' })
@@ -125,19 +125,14 @@ describe('normalizeTransaction', () => {
     expect(unknownWork).toMatchObject({ scope: 'work', category: 'otros_trabajo' })
   })
 
-  it('limita viajes y horas del ingreso Uber', () => {
-    const result = normalizeTransaction({
-      ...baseTx,
-      trips: '1200',
-      hours: '30',
-    })
-    expect(result?.trips).toBe(1000)
-    expect(result?.hours).toBeUndefined()
-
-    const decimal = normalizeTransaction({ ...baseTx, hours: '6,555' })
-    expect(decimal?.hours).toBe(6.56)
+  it('ignora viajes y horas de versiones anteriores: cada ingreso Uber es un viaje', () => {
+    const result = normalizeTransaction({ ...baseTx, trips: '1200', hours: '30' })
+    expect(result).toEqual(baseTx)
+    expect(result && 'trips' in result).toBe(false)
+    expect(result && 'hours' in result).toBe(false)
 
     const other = normalizeTransaction({ ...baseTx, source: 'other', category: 'salario', trips: 10, hours: 5 })
+    expect(other).toMatchObject({ source: 'other', category: 'salario' })
     expect(other?.trips).toBeUndefined()
     expect(other?.hours).toBeUndefined()
   })

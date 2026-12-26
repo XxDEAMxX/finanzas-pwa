@@ -41,7 +41,6 @@ const C = {
 
 const MONEY_FMT = '"$ "#,##0;[Red]-"$ "#,##0'
 const INT_FMT = '#,##0'
-const DEC_FMT = '#,##0.0'
 const PCT_FMT = '0.0%'
 const DATE_FMT = 'dd/mm/yyyy'
 
@@ -256,7 +255,7 @@ function buildResumen(wb: any, transactions: Transaction[], settings: Settings) 
       color: all.balance < 0 ? C.expense : C.income,
       highlight: true,
     },
-    { label: 'Ingresos Uber', value: all.uberIncome, fmt: MONEY_FMT, note: 'Monto neto recibido por viajes, bonos y propinas de Uber' },
+    { label: 'Ingresos Uber', value: all.uberIncome, fmt: MONEY_FMT, note: 'Monto neto recibido en la categoría Uber' },
     { label: 'Otros ingresos', value: all.otherIncome, fmt: MONEY_FMT, note: 'Salario, negocio, ventas, préstamos, regalos u otros' },
     { label: 'Gastos de trabajo', value: all.workExpenses, fmt: MONEY_FMT, note: 'Gasolina, mantenimiento, peajes, SOAT, etc.' },
     { label: 'Gastos personales', value: all.personalExpenses, fmt: MONEY_FMT, note: 'Alimentación, arriendo, servicios, ocio, etc.' },
@@ -268,19 +267,12 @@ function buildResumen(wb: any, transactions: Transaction[], settings: Settings) 
       color: all.uberRealProfit < 0 ? C.expense : C.income,
       highlight: true,
     },
-    { label: 'Viajes Uber', value: all.uberTrips, fmt: INT_FMT, note: 'Total de viajes registrados' },
+    { label: 'Viajes Uber', value: all.uberTrips, fmt: INT_FMT, note: 'Cada ingreso de la categoría Uber cuenta como un viaje' },
     {
       label: 'Ingreso promedio por viaje',
       value: all.uberTrips > 0 ? Math.round(all.uberPerTrip) : '—',
       fmt: all.uberTrips > 0 ? MONEY_FMT : undefined,
-      note: 'Ingresos de Uber ÷ viajes registrados',
-    },
-    { label: 'Horas conectado', value: all.uberHours, fmt: DEC_FMT, note: 'Horas registradas en tus ingresos de Uber' },
-    {
-      label: 'Ingreso promedio por hora',
-      value: all.uberHours > 0 ? Math.round(all.uberPerHour) : '—',
-      fmt: all.uberHours > 0 ? MONEY_FMT : undefined,
-      note: 'Ingresos de Uber ÷ horas registradas',
+      note: 'Ingresos de Uber ÷ viajes (ingresos de Uber)',
     },
     {
       label: 'Tasa de ahorro',
@@ -383,18 +375,15 @@ function buildMovimientos(wb: any, transactions: Transaction[]) {
     { width: 16 },
     { width: 22 },
     { width: 16 },
-    { width: 9 },
-    { width: 9 },
     { width: 18 },
   ]
   titleBlock(
     ws,
     'Movimientos',
     `Todos los ingresos y gastos en orden cronológico · ${formatNumber(transactions.length)} registros · Montos en pesos colombianos (COP)`,
-    11,
+    9,
   )
-
-  const headers = [
+  headerRow(ws, 4, [
     'Fecha',
     'Mes',
     'Tipo',
@@ -403,16 +392,13 @@ function buildMovimientos(wb: any, transactions: Transaction[]) {
     'Método de pago',
     'Origen / Ámbito',
     'Monto (COP)',
-    'Viajes',
-    'Horas',
     'Registrado',
-  ]
-  headerRow(ws, 4, headers)
+  ])
 
   const sorted = sortTransactionsAsc(transactions)
   const startRow = 5
   if (sorted.length === 0) {
-    emptyMessage(ws, startRow, 11, 'Sin movimientos registrados.')
+    emptyMessage(ws, startRow, 9, 'Sin movimientos registrados.')
     return
   }
 
@@ -421,7 +407,7 @@ function buildMovimientos(wb: any, transactions: Transaction[]) {
     const fill = rowFill(idx)
     const category = resolveCategoryForTransaction(tx)
     const isIncome = tx.type === 'income'
-    paintRange(ws, r, 1, 11, fill)
+    paintRange(ws, r, 1, 9, fill)
     dataCell(ws, r, 1, excelDate(tx.date), { numFmt: DATE_FMT, align: 'center', fill })
     dataCell(ws, r, 2, monthShortYear(tx.date.slice(0, 7)), { align: 'center', fill, color: C.muted })
     dataCell(ws, r, 3, isIncome ? 'Ingreso' : 'Gasto', {
@@ -431,7 +417,11 @@ function buildMovimientos(wb: any, transactions: Transaction[]) {
       color: isIncome ? C.income : C.expense,
     })
     dataCell(ws, r, 4, category.label, { fill })
-    dataCell(ws, r, 5, cleanText(tx.description) || '—', { fill, wrap: true, color: tx.description ? C.ink : C.muted })
+    dataCell(ws, r, 5, cleanText(tx.description) || '—', {
+      fill,
+      wrap: true,
+      color: tx.description ? C.ink : C.muted,
+    })
     dataCell(ws, r, 6, paymentLabel(tx.paymentMethod), { fill })
     dataCell(ws, r, 7, domainLabel(tx), { fill, color: C.muted })
     dataCell(ws, r, 8, tx.amount, {
@@ -441,17 +431,14 @@ function buildMovimientos(wb: any, transactions: Transaction[]) {
       fill,
       color: isIncome ? C.income : C.ink,
     })
-    dataCell(ws, r, 9, tx.trips ?? '', { numFmt: INT_FMT, align: 'center', fill })
-    dataCell(ws, r, 10, tx.hours ?? '', { numFmt: tx.hours ? DEC_FMT : undefined, align: 'center', fill })
-    dataCell(ws, r, 11, formatDateTime(tx.createdAt), { align: 'center', fill, color: C.muted, size: 9.5 })
+    dataCell(ws, r, 9, formatDateTime(tx.createdAt), { align: 'center', fill, color: C.muted, size: 9.5 })
   })
 
   const totalRowIndex = startRow + sorted.length
   const lastDataRow = totalRowIndex - 1
-  const allTotals = summarize(transactions)
   const sumAmounts = sorted.reduce((sum, tx) => sum + tx.amount, 0)
-  ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: lastDataRow, column: 11 } }
-  styleTotalRow(ws, totalRowIndex, 11)
+  ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: lastDataRow, column: 9 } }
+  styleTotalRow(ws, totalRowIndex, 9)
   totalLabelCell(ws, totalRowIndex, 'TOTAL', 1, 7)
   totalValueCell(
     ws,
@@ -460,21 +447,7 @@ function buildMovimientos(wb: any, transactions: Transaction[]) {
     { formula: `SUM(H${startRow}:H${lastDataRow})`, result: sumAmounts },
     MONEY_FMT,
   )
-  totalValueCell(
-    ws,
-    totalRowIndex,
-    9,
-    { formula: `SUM(I${startRow}:I${lastDataRow})`, result: allTotals.uberTrips },
-    INT_FMT,
-  )
-  totalValueCell(
-    ws,
-    totalRowIndex,
-    10,
-    { formula: `SUM(J${startRow}:J${lastDataRow})`, result: allTotals.uberHours },
-    DEC_FMT,
-  )
-  totalValueCell(ws, totalRowIndex, 11, '')
+  totalValueCell(ws, totalRowIndex, 9, '')
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -492,14 +465,14 @@ function buildUber(wb: any, transactions: Transaction[]) {
     { width: 36 },
     { width: 16 },
     { width: 16 },
-    { width: 9 },
-    { width: 9 },
+    { width: 10 },
+    { width: 10 },
     { width: 18 },
   ]
   titleBlock(
     ws,
     'Uber · Detalle y rentabilidad',
-    'Ingresos de Uber, gastos de trabajo y ganancia real · Montos en pesos colombianos (COP)',
+    'Ingresos de Uber, gastos de trabajo y ganancia real · Cada ingreso de la categoría Uber cuenta como un viaje · Montos en COP',
     8,
   )
 
@@ -522,12 +495,6 @@ function buildUber(wb: any, transactions: Transaction[]) {
       label: 'Ingreso promedio por viaje',
       value: all.uberTrips > 0 ? Math.round(all.uberPerTrip) : '—',
       fmt: all.uberTrips > 0 ? MONEY_FMT : undefined,
-    },
-    { label: 'Horas conectado', value: all.uberHours, fmt: DEC_FMT },
-    {
-      label: 'Ingreso promedio por hora',
-      value: all.uberHours > 0 ? Math.round(all.uberPerHour) : '—',
-      fmt: all.uberHours > 0 ? MONEY_FMT : undefined,
     },
     { label: 'Gastos de trabajo', value: all.workExpenses, fmt: MONEY_FMT },
     {
@@ -563,18 +530,9 @@ function buildUber(wb: any, transactions: Transaction[]) {
   })
 
   r += 1
-  sectionTitle(ws, r, `Ingresos de Uber · ${formatNumber(uberIncomeTxs.length)} ${uberIncomeTxs.length === 1 ? 'registro' : 'registros'}`, 8)
+  sectionTitle(ws, r, `Ingresos de Uber · ${formatNumber(uberIncomeTxs.length)} ${uberIncomeTxs.length === 1 ? 'viaje' : 'viajes'}`, 8)
   r += 1
-  headerRow(ws, r, [
-    'Fecha',
-    'Categoría',
-    'Descripción',
-    'Método de pago',
-    'Monto neto (COP)',
-    'Viajes',
-    'Horas',
-    'Promedio por viaje',
-  ])
+  headerRow(ws, r, ['Fecha', 'Categoría', 'Descripción', 'Método de pago', 'Monto neto (COP)'])
   r += 1
   if (uberIncomeTxs.length === 0) {
     emptyMessage(ws, r, 8, 'Sin ingresos de Uber registrados.')
@@ -584,24 +542,16 @@ function buildUber(wb: any, transactions: Transaction[]) {
     uberIncomeTxs.forEach((tx, idx) => {
       const fill = rowFill(idx)
       const cat = getCategory(tx.category)
-      paintRange(ws, r, 1, 8, fill)
+      paintRange(ws, r, 1, 5, fill)
       dataCell(ws, r, 1, excelDate(tx.date), { numFmt: DATE_FMT, align: 'center', fill })
       dataCell(ws, r, 2, cat.label, { fill })
       dataCell(ws, r, 3, cleanText(tx.description) || '—', { fill, color: tx.description ? C.ink : C.muted, wrap: true })
       dataCell(ws, r, 4, paymentLabel(tx.paymentMethod), { fill })
       dataCell(ws, r, 5, tx.amount, { numFmt: MONEY_FMT, align: 'right', bold: true, color: C.income, fill })
-      dataCell(ws, r, 6, tx.trips ?? '', { numFmt: INT_FMT, align: 'center', fill })
-      dataCell(ws, r, 7, tx.hours ?? '', { numFmt: tx.hours ? DEC_FMT : undefined, align: 'center', fill })
-      dataCell(ws, r, 8, tx.trips ? Math.round(tx.amount / tx.trips) : '—', {
-        numFmt: tx.trips ? MONEY_FMT : undefined,
-        align: 'right',
-        fill,
-        color: tx.trips ? C.ink : C.muted,
-      })
       r += 1
     })
     const tableEnd = r - 1
-    styleTotalRow(ws, r, 8)
+    styleTotalRow(ws, r, 5)
     totalLabelCell(ws, r, 'TOTAL INGRESOS DE UBER', 1, 4)
     totalValueCell(
       ws,
@@ -610,27 +560,6 @@ function buildUber(wb: any, transactions: Transaction[]) {
       { formula: `SUM(E${tableStart}:E${tableEnd})`, result: all.uberIncome },
       MONEY_FMT,
       C.income,
-    )
-    totalValueCell(
-      ws,
-      r,
-      6,
-      { formula: `SUM(F${tableStart}:F${tableEnd})`, result: all.uberTrips },
-      INT_FMT,
-    )
-    totalValueCell(
-      ws,
-      r,
-      7,
-      { formula: `SUM(G${tableStart}:G${tableEnd})`, result: all.uberHours },
-      DEC_FMT,
-    )
-    totalValueCell(
-      ws,
-      r,
-      8,
-      all.uberTrips > 0 ? Math.round(all.uberPerTrip) : '—',
-      all.uberTrips > 0 ? MONEY_FMT : undefined,
     )
     r += 1
   }
@@ -687,16 +616,14 @@ function buildMensual(wb: any, transactions: Transaction[]) {
     { width: 17 },
     { width: 17 },
     { width: 19 },
-    { width: 9 },
-    { width: 9 },
-    { width: 17 },
-    { width: 17 },
+    { width: 8 },
+    { width: 18 },
   ]
   titleBlock(
     ws,
     'Resumen mensual',
-    'Comparativo mes a mes de todos tus ingresos, gastos y rendimiento Uber · Montos en COP',
-    13,
+    'Comparativo mes a mes de todos tus ingresos, gastos y rendimiento Uber · Cada ingreso de la categoría Uber cuenta como un viaje · Montos en COP',
+    11,
   )
   headerRow(ws, 4, [
     'Mes',
@@ -709,20 +636,19 @@ function buildMensual(wb: any, transactions: Transaction[]) {
     'Gastos personales',
     'Ganancia real Uber',
     'Viajes',
-    'Horas',
     'Promedio por viaje',
-    'Promedio por hora',
   ])
+
   const series: MonthSummary[] = completeMonthlySeries(transactions)
   let r = 5
   if (series.length === 0) {
-    emptyMessage(ws, r, 13, 'Sin movimientos registrados.')
+    emptyMessage(ws, r, 11, 'Sin movimientos registrados.')
     return
   }
 
   series.forEach((m, idx) => {
     const fill = rowFill(idx)
-    paintRange(ws, r, 1, 13, fill)
+    paintRange(ws, r, 1, 11, fill)
     dataCell(ws, r, 1, monthShortYear(m.month), { bold: true, align: 'center', fill })
     dataCell(ws, r, 2, m.income, { numFmt: MONEY_FMT, align: 'right', fill, color: C.income })
     dataCell(ws, r, 3, m.expenses, { numFmt: MONEY_FMT, align: 'right', fill, color: C.expense })
@@ -745,25 +671,18 @@ function buildMensual(wb: any, transactions: Transaction[]) {
       color: m.uberRealProfit < 0 ? C.expense : C.income,
     })
     dataCell(ws, r, 10, m.uberTrips, { numFmt: INT_FMT, align: 'center', fill })
-    dataCell(ws, r, 11, m.uberHours, { numFmt: DEC_FMT, align: 'center', fill })
-    dataCell(ws, r, 12, m.uberTrips > 0 ? Math.round(m.uberPerTrip) : '—', {
+    dataCell(ws, r, 11, m.uberTrips > 0 ? Math.round(m.uberPerTrip) : '—', {
       numFmt: m.uberTrips > 0 ? MONEY_FMT : undefined,
       align: 'right',
       fill,
       color: m.uberTrips > 0 ? C.ink : C.muted,
     })
-    dataCell(ws, r, 13, m.uberHours > 0 ? Math.round(m.uberPerHour) : '—', {
-      numFmt: m.uberHours > 0 ? MONEY_FMT : undefined,
-      align: 'right',
-      fill,
-      color: m.uberHours > 0 ? C.ink : C.muted,
-    })
     r += 1
   })
 
-  ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: r - 1, column: 13 } }
+  ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: r - 1, column: 11 } }
   const totals = summarize(transactions)
-  styleTotalRow(ws, r, 13)
+  styleTotalRow(ws, r, 11)
   totalLabelCell(ws, r, 'TOTAL', 1, 1)
   totalValueCell(ws, r, 2, totals.income, MONEY_FMT)
   totalValueCell(ws, r, 3, totals.expenses, MONEY_FMT)
@@ -774,9 +693,7 @@ function buildMensual(wb: any, transactions: Transaction[]) {
   totalValueCell(ws, r, 8, totals.personalExpenses, MONEY_FMT)
   totalValueCell(ws, r, 9, totals.uberRealProfit, MONEY_FMT, totals.uberRealProfit < 0 ? C.expense : C.income)
   totalValueCell(ws, r, 10, totals.uberTrips, INT_FMT)
-  totalValueCell(ws, r, 11, totals.uberHours, DEC_FMT)
-  totalValueCell(ws, r, 12, totals.uberTrips > 0 ? Math.round(totals.uberPerTrip) : '—', totals.uberTrips > 0 ? MONEY_FMT : undefined)
-  totalValueCell(ws, r, 13, totals.uberHours > 0 ? Math.round(totals.uberPerHour) : '—', totals.uberHours > 0 ? MONEY_FMT : undefined)
+  totalValueCell(ws, r, 11, totals.uberTrips > 0 ? Math.round(totals.uberPerTrip) : '—', totals.uberTrips > 0 ? MONEY_FMT : undefined)
 }
 
 // ─────────────────────────────────────────────────────────────────────

@@ -31,11 +31,7 @@ import {
 } from '../lib/categories'
 import { hexToRgba } from '../lib/color'
 import { isValidDateKey, todayKey, yesterdayKey } from '../lib/dates'
-import {
-  digitsToNumber,
-  parseDecimalInput,
-  sanitizeDigits,
-} from '../lib/format'
+import { digitsToNumber } from '../lib/format'
 import { newId } from '../lib/validate'
 import { AmountInput } from './AmountInput'
 import { Sheet } from './Sheet'
@@ -51,15 +47,6 @@ interface TransactionSheetProps {
 function paymentFor(type: TxType, isUber: boolean): PaymentMethod {
   if (type === 'income' && isUber) return 'transferencia'
   return 'efectivo'
-}
-
-function sanitizeHoursInput(raw: string): string {
-  const cleaned = raw.replace('.', ',').replace(/[^\d,]/g, '')
-  const firstComma = cleaned.indexOf(',')
-  if (firstComma === -1) return cleaned.slice(0, 2)
-  const intPart = cleaned.slice(0, firstComma).slice(0, 2)
-  const decPart = cleaned.slice(firstComma + 1).replace(/,/g, '').slice(0, 2)
-  return `${intPart},${decPart}`
 }
 
 export function TransactionSheet({
@@ -84,8 +71,6 @@ export function TransactionSheet({
         date: initial.date,
         description: initial.description,
         paymentMethod: initial.paymentMethod,
-        trips: initial.trips ? String(initial.trips) : '',
-        hours: initial.hours ? String(initial.hours).replace('.', ',') : '',
       }
     }
     const type: TxType = seed?.type ?? 'expense'
@@ -104,8 +89,6 @@ export function TransactionSheet({
       description: '',
       paymentMethod:
         seed?.paymentMethod ?? paymentFor(type, category === 'uber_viajes'),
-      trips: '',
-      hours: '',
     }
   }, [initial, seed])
 
@@ -118,8 +101,6 @@ export function TransactionSheet({
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
     initialValues.paymentMethod,
   )
-  const [trips, setTrips] = useState(initialValues.trips)
-  const [hours, setHours] = useState(initialValues.hours)
   const [error, setError] = useState<string | null>(null)
   const [invalidField, setInvalidField] = useState<string | null>(null)
 
@@ -169,28 +150,6 @@ export function TransactionSheet({
       return
     }
 
-    let tripsNumber: number | undefined
-    if (isUber && trips.trim()) {
-      const parsedTrips = Number(trips)
-      if (!Number.isInteger(parsedTrips) || parsedTrips <= 0 || parsedTrips > 1000) {
-        setError('Los viajes deben ser un número entero entre 1 y 1000.')
-        setInvalidField('trips')
-        return
-      }
-      tripsNumber = parsedTrips
-    }
-
-    let hoursNumber: number | undefined
-    if (isUber && hours.trim()) {
-      const parsedHours = parseDecimalInput(hours)
-      if (!Number.isFinite(parsedHours) || parsedHours <= 0 || parsedHours > 24) {
-        setError('Las horas deben estar entre 0 y 24 (por ejemplo, 6,5).')
-        setInvalidField('hours')
-        return
-      }
-      hoursNumber = Math.round(parsedHours * 100) / 100
-    }
-
     const allowed = categoriesFor({ type, scope })
     const finalCategory = allowed.some((c) => c.id === category)
       ? category
@@ -208,15 +167,8 @@ export function TransactionSheet({
       createdAt: initial?.createdAt ?? now,
       updatedAt: now,
     }
-    if (type === 'income') {
-      tx.source = isUber ? 'uber' : 'other'
-      if (isUber) {
-        if (tripsNumber !== undefined) tx.trips = tripsNumber
-        if (hoursNumber !== undefined) tx.hours = hoursNumber
-      }
-    } else {
-      tx.scope = scope
-    }
+    if (type === 'income') tx.source = isUber ? 'uber' : 'other'
+    else tx.scope = scope
     onSave(tx)
   }
 
@@ -375,57 +327,10 @@ export function TransactionSheet({
           </div>
 
           {isUber ? (
-            <div className="form-block">
-              <div className="two-col">
-                <div className="field-col">
-                  <label className="field-label" htmlFor={`${baseId}-trips`}>
-                    Viajes <span className="optional">opcional</span>
-                  </label>
-                  <input
-                    id={`${baseId}-trips`}
-                    className={`input ${invalidField === 'trips' ? 'is-invalid' : ''}`.trim()}
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    autoComplete="off"
-                    enterKeyHint="next"
-                    placeholder="Ej: 12"
-                    value={trips}
-                    onChange={(event) => {
-                      setTrips(sanitizeDigits(event.target.value, 4))
-                      clearError()
-                    }}
-                    aria-invalid={invalidField === 'trips' || undefined}
-                  />
-                </div>
-                <div className="field-col">
-                  <label className="field-label" htmlFor={`${baseId}-hours`}>
-                    Horas conectado <span className="optional">opcional</span>
-                  </label>
-                  <div className="input-with-suffix">
-                    <input
-                      id={`${baseId}-hours`}
-                      className={`input ${invalidField === 'hours' ? 'is-invalid' : ''}`.trim()}
-                      type="text"
-                      inputMode="decimal"
-                      autoComplete="off"
-                      enterKeyHint="next"
-                      placeholder="Ej: 6,5"
-                      value={hours}
-                      onChange={(event) => {
-                        setHours(sanitizeHoursInput(event.target.value))
-                        clearError()
-                      }}
-                      aria-invalid={invalidField === 'hours' || undefined}
-                    />
-                    <span aria-hidden="true">h</span>
-                  </div>
-                </div>
-              </div>
-              <p className="field-hint field-hint-tight">
-                Con estos datos calculamos tu promedio por viaje y por hora.
-              </p>
-            </div>
+            <p className="field-hint field-hint-tight uber-trip-hint">
+              Cada ingreso que registres en la categoría Uber cuenta como un viaje. El promedio
+              por viaje se calcula automáticamente.
+            </p>
           ) : null}
 
           <div className="form-block">
@@ -501,7 +406,7 @@ export function TransactionSheet({
               maxLength={140}
               placeholder={
                 isUber
-                  ? 'Ej: turno de la mañana'
+                  ? 'Ej: centro → norte'
                   : type === 'income'
                     ? 'Ej: quincena, venta de…'
                     : scope === 'work'

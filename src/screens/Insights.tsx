@@ -5,13 +5,11 @@ import {
   ArrowRight,
   ArrowUpRight,
   Bike,
-  Clock,
   Coins,
   Flag,
   Plus,
   ReceiptText,
   Target,
-  Timer,
   Wallet,
 } from 'lucide-react'
 import type { Settings, Transaction } from '../types'
@@ -31,7 +29,6 @@ import {
 } from '../lib/dates'
 import {
   formatCompact,
-  formatHours,
   formatMoney,
   formatNumber,
   formatPercent,
@@ -455,20 +452,6 @@ export function Insights({
                       </span>
                       <strong>
                         {summary.uberTrips > 0 ? formatMoney(Math.round(summary.uberPerTrip)) : '—'}
-                      </strong>
-                    </div>
-                    <div className="perf-item">
-                      <span>
-                        <Clock size={13} aria-hidden="true" /> Horas conectado
-                      </span>
-                      <strong>{summary.uberHours > 0 ? formatHours(summary.uberHours) : '—'}</strong>
-                    </div>
-                    <div className="perf-item">
-                      <span>
-                        <Timer size={13} aria-hidden="true" /> Promedio por hora
-                      </span>
-                      <strong>
-                        {summary.uberHours > 0 ? formatMoney(Math.round(summary.uberPerHour)) : '—'}
                       </strong>
                     </div>
                   </div>

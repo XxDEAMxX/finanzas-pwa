@@ -24,10 +24,6 @@ export interface Transaction {
   source?: IncomeSource
   /** Solo gastos: personal o del trabajo (Uber). */
   scope?: ExpenseScope
-  /** Solo ingresos de Uber: viajes realizados. */
-  trips?: number
-  /** Solo ingresos de Uber: horas conectado. */
-  hours?: number
   createdAt: string
   updatedAt: string
 }

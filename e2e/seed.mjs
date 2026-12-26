@@ -47,10 +47,6 @@ export function buildSeedBackup() {
     }
     if (isIncome) {
       record.source = isUber ? 'uber' : 'other'
-      if (isUber) {
-        if (tx.trips !== undefined) record.trips = tx.trips
-        if (tx.hours !== undefined) record.hours = Number(String(tx.hours).replace(',', '.'))
-      }
     } else {
       record.scope = tx.scope ?? 'personal'
     }

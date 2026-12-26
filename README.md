@@ -1,6 +1,6 @@
 # Ruta · Finanzas personales
 
-App web instalable (PWA) para llevar tu contabilidad personal: **gastos, ingresos, presupuesto y ahorro** en un solo lugar. Si generas ingresos con **Uber**, puedes registrarlos en su propia categoría y, si quieres, seguir viajes, horas y tu ganancia real. Funciona sin conexión, guarda todo localmente en tu dispositivo y exporta un archivo **Excel (.xlsx)** real con cinco hojas.
+App web instalable (PWA) para llevar tu contabilidad personal: **gastos, ingresos, presupuesto y ahorro** en un solo lugar. Si generas ingresos con **Uber**, puedes registrarlos en su propia categoría **viaje por viaje** y seguir tu ganancia real. Funciona sin conexión, guarda todo localmente en tu dispositivo y exporta un archivo **Excel (.xlsx)** real con cinco hojas.
 
 > **Tus finanzas, en orden.** Sin cuentas, sin servidores, sin enviar tus datos a ninguna parte.
 
@@ -8,10 +8,10 @@ App web instalable (PWA) para llevar tu contabilidad personal: **gastos, ingreso
 
 ## ¿Qué puedes hacer?
 
-- **Inicio práctico y rápido (sin Uber a la vista):** al abrir la app solo ves los accesos rápidos **Ingreso / Gasto**, el balance del mes y tus últimos movimientos. Así, quien no usa Uber no se siente invadido. Al pulsar **+** o elegir la categoría **Uber** en un ingreso siguen disponibles los viajes, horas y la ganancia real; el presupuesto, los desgloses y el **Rendimiento Uber** están en **Análisis**, y la meta de Uber en **Ajustes**.
+- **Inicio práctico y rápido (sin Uber a la vista):** al abrir la app solo ves los accesos rápidos **Ingreso / Gasto**, el balance del mes y tus últimos movimientos. Así, quien no usa Uber no se siente invadido. Al pulsar **+** aparece la opción **Viaje de Uber** (y la categoría **Uber** sigue disponible en cualquier ingreso); el presupuesto, los desgloses y el **Rendimiento Uber** están en **Análisis**, y la meta de Uber en **Ajustes**.
 - **Tres temas:** **Claro**, **Oscuro** y **Rosa**. Se cambian al instante desde **Ajustes → Apariencia**, se guardan en el dispositivo y se incluyen en las copias de seguridad.
 - **Registrar en segundos** tus ingresos (Uber, salario, negocio, ventas, bonos, propinas, préstamos, regalos u otros) y tus gastos personales o del trabajo.
-- **Uber como una categoría más (opcional):** si registras un ingreso en la categoría **Uber**, puedes añadir viajes y horas; Ruta calcula tus ingresos de Uber, gastos de trabajo, **ganancia real** (ingresos de Uber − gastos de trabajo), promedio por viaje, promedio por hora y margen real. Si no usas Uber, la app funciona igual de completa.
+- **Uber como una categoría más (opcional), pensada para registrar viaje por viaje:** cada ingreso que guardes en la categoría **Uber** cuenta automáticamente como **un viaje**. No tienes que escribir número de viajes ni horas. Ruta calcula ingresos de Uber, gastos de trabajo, **ganancia real** (ingresos de Uber − gastos de trabajo), número de viajes, promedio por viaje y margen real. Si no usas Uber, la app funciona igual de completa.
 - **Separar gastos de trabajo y personales:** gasolina, mantenimiento, peajes, parqueadero, lavado, SOAT/tecnomecánica, celular/datos, repuestos; y alimentación, arriendo/hogar, servicios, transporte, salud, educación, ocio, ropa, familia, deudas.
 - **Análisis:** indicadores del mes, presupuesto mensual, gastos por categoría, composición de ingresos, rendimiento de Uber (si lo usas) con meta opcional, y tendencia de 6 meses.
 - **Movimientos:** filtros por tipo, búsqueda por categoría/nota/monto, edición, eliminación con **Deshacer**, agrupación por día y totales del día.
@@ -92,7 +92,7 @@ Desde **Ajustes → Exporta todo a Excel** se genera un archivo `.xlsx` real en 
 | --- | --- |
 | **Resumen** | Indicadores generales, gastos e ingresos por categoría de todos los meses. |
 | **Movimientos** | Todos los movimientos en orden cronológico, con filtros, panel congelado y totales. |
-| **Uber** | Indicadores de Uber, ingresos de Uber con viajes/horas/promedio y gastos de trabajo. |
+| **Uber** | Indicadores de Uber, lista de ingresos de Uber (un viaje por registro) con su monto neto, y gastos de trabajo. |
 | **Mensual** | Comparativo mes a mes (rellena meses vacíos) con totales. |
 | **Categorías** | Detalle mensual por tipo, ámbito/origen, categoría, movimientos, total y porcentaje. |
 
@@ -185,7 +185,7 @@ node e2e/desktop.mjs
 node e2e/ios-share.mjs
 
 # Flujo general sin Uber: cambio de categoría en el formulario
-# (Salario → Uber → Bonos), campos de viajes/horas y coherencia del respaldo
+# (Salario → Uber → Bonos), sin pedir viajes/horas y coherencia del respaldo
 node e2e/general-flow.mjs
 
 # Temas: cambio inmediato Claro/Oscuro/Rosa, persistencia tras recarga,
@@ -213,11 +213,11 @@ Los scripts guardan capturas y archivos de prueba en `/tmp/ruta-shots`. En una m
 ## Notas y decisiones
 
 - **Montos en COP enteros.** Los ingresos de Uber se registran por el **monto neto recibido** (después de la comisión); si quieres estimar el bruto, puedes anotarlo en la descripción.
+- **Un ingreso de Uber = un viaje.** El número de viajes es simplemente el conteo de ingresos de la categoría Uber; el promedio por viaje se calcula como ingresos de Uber ÷ número de viajes. No se piden horas ni número de viajes por registro.
 - **Categorías de ingreso:** Uber, Salario, Negocio, Ventas, Bonos, Propinas, Préstamo, Regalo y Otros. Los ingresos de Uber son los que usan la categoría Uber; los demás son “otros ingresos”.
 - **Ganancia real de Uber** = ingresos de Uber − gastos marcados como “Trabajo Uber”. Los gastos personales no se descuentan de esa métrica, pero sí del balance general.
 - **Presupuesto mensual** = límite de todos los gastos del mes (trabajo + personales). **Meta de ingresos Uber** = meta opcional de ingresos de Uber del mes.
 - La fecha se guarda como `YYYY-MM-DD` local (sin UTC) para evitar que un movimiento se corra de día o de mes.
-- Los promedios por viaje/hora solo se calculan si registraste viajes/horas en tus ingresos de Uber.
 - No hay conexión automática con Uber: el registro es manual y privado.
 - La app no envía datos a ningún servidor ni usa analítica.
 

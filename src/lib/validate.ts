@@ -44,12 +44,6 @@ function cleanAmount(value: unknown): number | null {
   return rounded > 0 && rounded <= 9_999_999_999 ? rounded : null
 }
 
-function cleanPositiveNumber(value: unknown, max: number): number | undefined {
-  const n = typeof value === 'string' ? Number(value.replace(',', '.')) : value
-  if (typeof n !== 'number' || !Number.isFinite(n) || n <= 0 || n > max) return undefined
-  return Math.round(n * 100) / 100
-}
-
 function cleanIsoDate(value: unknown, fallback: string): string {
   if (typeof value === 'string') {
     const d = new Date(value)
@@ -143,24 +137,8 @@ export function normalizeTransaction(
     updatedAt,
   }
 
-  if (type === 'income') {
-    tx.source = source
-    if (source === 'uber') {
-      const tripsRaw =
-        typeof raw.trips === 'string' ? Number(raw.trips.replace(/\D/g, '')) : raw.trips
-      if (
-        typeof tripsRaw === 'number' &&
-        Number.isFinite(tripsRaw) &&
-        tripsRaw > 0
-      ) {
-        tx.trips = Math.min(1000, Math.round(tripsRaw))
-      }
-      const hours = cleanPositiveNumber(raw.hours, 24)
-      if (hours !== undefined) tx.hours = hours
-    }
-  } else {
-    tx.scope = scope
-  }
+  if (type === 'income') tx.source = source
+  else tx.scope = scope
 
   return tx
 }

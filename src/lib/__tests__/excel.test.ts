@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import ExcelJS from 'exceljs'
 import type { Settings, Transaction } from '../../types'
-import { buildWorkbook, excelFilename, XLSX_MIME } from '../excel'
-import { EXCEL_SHEETS } from '../excel'
+import { EXCEL_SHEETS, buildWorkbook, excelFilename, XLSX_MIME } from '../excel'
 
 const SETTINGS: Settings = { userName: 'Juan Pérez', monthlyBudget: 1200000, uberGoal: 1000000, theme: 'light' }
 
 const TXS: Transaction[] = [
   {
     id: 'u1', type: 'income', amount: 185000, date: '2026-12-23', category: 'uber_viajes', description: 'Turno de la mañana',
-    paymentMethod: 'transferencia', source: 'uber', trips: 14, hours: 7.5,
+    paymentMethod: 'transferencia', source: 'uber',
     createdAt: '2026-12-23T15:00:00.000Z', updatedAt: '2026-12-23T15:00:00.000Z',
   },
   {
@@ -29,7 +28,7 @@ const TXS: Transaction[] = [
   },
   {
     id: 'u2', type: 'income', amount: 410000, date: '2026-11-28', category: 'uber_viajes', description: 'Turno de noviembre',
-    paymentMethod: 'transferencia', source: 'uber', trips: 30, hours: 16,
+    paymentMethod: 'transferencia', source: 'uber',
     createdAt: '2026-11-28T15:00:00.000Z', updatedAt: '2026-11-28T15:00:00.000Z',
   },
   {
@@ -60,17 +59,25 @@ function valuesOf(ws: ExcelJS.Worksheet, row: number): unknown[] {
   return out
 }
 
+function findRow(ws: ExcelJS.Worksheet, col: number, value: string): number {
+  for (let r = 1; r <= ws.rowCount; r++) {
+    if (ws.getCell(r, col).value === value) return r
+  }
+  return -1
+}
+
 describe('reporte Excel', () => {
   it('genera un .xlsx con las 5 hojas esperadas y metadatos', async () => {
     const wb = await roundTrip(TXS)
     expect(wb.worksheets.map((w) => w.name)).toEqual([...EXCEL_SHEETS])
+    expect(EXCEL_SHEETS).toEqual(['Resumen', 'Movimientos', 'Uber', 'Mensual', 'Categorías'])
     expect(wb.title).toBe('Reporte financiero Ruta')
     expect(wb.creator).toContain('Ruta')
     expect(XLSX_MIME).toContain('spreadsheetml')
     expect(excelFilename(new Date(2026, 11, 23))).toBe('Ruta_Finanzas_2026-12-23.xlsx')
   })
 
-  it('Resumen contiene los indicadores correctos', async () => {
+  it('Resumen: cada ingreso de Uber cuenta como un viaje y no hay métricas de horas', async () => {
     const wb = await roundTrip(TXS)
     const ws = wb.getWorksheet('Resumen')!
     expect(ws.getCell('A1').value).toBe('Ruta · Reporte financiero')
@@ -89,16 +96,15 @@ describe('reporte Excel', () => {
     expect(byLabel.get('Gastos de trabajo')).toBe(83000)
     expect(byLabel.get('Gastos personales')).toBe(750000)
     expect(byLabel.get('Ganancia real Uber')).toBe(512000)
-    expect(byLabel.get('Viajes Uber')).toBe(44)
-    expect(byLabel.get('Ingreso promedio por viaje')).toBe(Math.round(595000 / 44))
-    expect(byLabel.get('Horas conectado')).toBe(23.5)
-    expect(byLabel.get('Ingreso promedio por hora')).toBe(Math.round(595000 / 23.5))
+    // Viajes = número de ingresos de Uber (u1 y u2), no una suma manual
+    expect(byLabel.get('Viajes Uber')).toBe(2)
+    expect(byLabel.get('Ingreso promedio por viaje')).toBe(Math.round(595000 / 2))
+    expect(byLabel.has('Horas conectado')).toBe(false)
+    expect(byLabel.has('Ingreso promedio por hora')).toBe(false)
     expect(byLabel.get('Movimientos registrados')).toBe(6)
-    // Formato de moneda aplicado
     expect(ws.getCell('B7').numFmt).toContain('#,##0')
-    // Tablas de categorías
-    const text = []
-    for (let r = 20; r <= ws.rowCount; r++) {
+    const text: string[] = []
+    for (let r = 18; r <= ws.rowCount; r++) {
       for (let c = 1; c <= 5; c++) {
         const v = ws.getCell(r, c).value
         if (v !== null && v !== undefined) text.push(String(v))
@@ -109,13 +115,12 @@ describe('reporte Excel', () => {
     expect(text.join(' | ')).toContain('Salario')
   })
 
-  it('Movimientos lista todo en orden cronológico con filtros y totales', async () => {
+  it('Movimientos lista todo en orden cronológico sin columnas de viajes/horas', async () => {
     const wb = await roundTrip(TXS)
     const ws = wb.getWorksheet('Movimientos')!
-    expect(valuesOf(ws, 4).slice(0, 8)).toEqual([
-      'Fecha', 'Mes', 'Tipo', 'Categoría', 'Descripción', 'Método de pago', 'Origen / Ámbito', 'Monto (COP)',
+    expect(valuesOf(ws, 4).slice(0, 9)).toEqual([
+      'Fecha', 'Mes', 'Tipo', 'Categoría', 'Descripción', 'Método de pago', 'Origen / Ámbito', 'Monto (COP)', 'Registrado',
     ])
-    // orden ascendente: 2026-11-10 primero, 2026-12-23 último
     expect(valuesOf(ws, 5).slice(0, 8)).toEqual([
       '2026-11-10', 'nov 2026', 'Gasto', 'Gasolina', 'Tanqueada', 'Efectivo', 'Trabajo · Uber', 38000,
     ])
@@ -125,22 +130,30 @@ describe('reporte Excel', () => {
     expect(valuesOf(ws, 9).slice(0, 8)).toEqual([
       '2026-12-23', 'dic 2026', 'Ingreso', 'Uber', 'Turno de la mañana', 'Transferencia', 'Uber', 185000,
     ])
-    expect(valuesOf(ws, 9)).toContain(14) // viajes
-    expect(valuesOf(ws, 9)).toContain(7.5) // horas
     expect(valuesOf(ws, 10).slice(0, 4)).toEqual(['2026-12-23', 'dic 2026', 'Gasto', 'Gasolina'])
-    // Fila de totales con fórmulas
-    expect(valuesOf(ws, 11).slice(7, 10)).toEqual([
-      '=SUM(H5:H10)', '=SUM(I5:I10)', '=SUM(J5:J10)',
-    ])
-    expect(ws.autoFilter).toBe('A4:K10')
+    // Solo 9 columnas: sin Viajes ni Horas por fila
+    expect(valuesOf(ws, 9)).toHaveLength(9)
+    expect(valuesOf(ws, 9)).not.toContain(14)
+    expect(valuesOf(ws, 9)).not.toContain(7.5)
+    expect(valuesOf(ws, 11)[7]).toBe('=SUM(H5:H10)')
+    expect((ws.getCell('H11').value as { result: number }).result).toBe(2048000)
+    expect(ws.autoFilter).toBe('A4:I10')
     expect(ws.views[0].state).toBe('frozen')
     expect(ws.views[0].showGridLines).toBe(false)
   })
 
-  it('La hoja Uber separa ingresos de Uber y gastos de trabajo', async () => {
+  it('La hoja Uber cuenta viajes por registros y conserva gastos de trabajo', async () => {
     const wb = await roundTrip(TXS)
     const ws = wb.getWorksheet('Uber')!
-    const flat = []
+    const tripsRow = findRow(ws, 1, 'Viajes realizados')
+    expect(tripsRow).toBeGreaterThan(0)
+    expect(ws.getCell(tripsRow, 4).value).toBe(2)
+    const avgRow = findRow(ws, 1, 'Ingreso promedio por viaje')
+    expect(ws.getCell(avgRow, 4).value).toBe(297500)
+    expect(findRow(ws, 1, 'Horas conectado')).toBe(-1)
+    expect(findRow(ws, 1, 'Ingreso promedio por hora')).toBe(-1)
+
+    const flat: unknown[] = []
     for (let r = 1; r <= ws.rowCount; r++) {
       for (let c = 1; c <= 8; c++) {
         const v = ws.getCell(r, c).value
@@ -152,22 +165,25 @@ describe('reporte Excel', () => {
     expect(flat).toContain(410000)
     expect(flat).toContain(45000)
     expect(flat).toContain(38000)
-    // No debe incluir gastos personales en la tabla de gastos de trabajo
     expect(flat).not.toContain(750000)
-    // Totales con fórmulas
-    const formulas = flat.filter((v) => typeof v === 'object' && v && 'formula' in v).map((v) => (v as { formula: string }).formula)
+    const formulas = flat
+      .filter((v) => typeof v === 'object' && v && 'formula' in v)
+      .map((v) => (v as { formula: string }).formula)
     expect(formulas.some((f) => f.startsWith('SUM('))).toBe(true)
   })
 
-  it('Mensual rellena meses vacíos y suma totales', async () => {
+  it('Mensual cuenta viajes por ingresos de Uber y elimina horas', async () => {
     const wb = await roundTrip(TXS)
     const ws = wb.getWorksheet('Mensual')!
-    // nov 2026, dic 2026, TOTAL
-    expect(valuesOf(ws, 5).slice(0, 13)).toEqual([
-      'nov 2026', 410000, 38000, 372000, 410000, 0, 38000, 0, 372000, 30, 16, 13667, 25625,
+    expect(valuesOf(ws, 4).slice(0, 11)).toEqual([
+      'Mes', 'Ingresos', 'Gastos', 'Balance', 'Ingresos Uber', 'Otros ingresos',
+      'Gastos trabajo', 'Gastos personales', 'Ganancia real Uber', 'Viajes', 'Promedio por viaje',
     ])
-    expect(valuesOf(ws, 6).slice(0, 13)).toEqual([
-      'dic 2026', 805000, 795000, 10000, 185000, 620000, 45000, 750000, 140000, 14, 7.5, 13214, 24667,
+    expect(valuesOf(ws, 5).slice(0, 11)).toEqual([
+      'nov 2026', 410000, 38000, 372000, 410000, 0, 38000, 0, 372000, 1, 410000,
+    ])
+    expect(valuesOf(ws, 6).slice(0, 11)).toEqual([
+      'dic 2026', 805000, 795000, 10000, 185000, 620000, 45000, 750000, 140000, 1, 185000,
     ])
     const total = valuesOf(ws, 7)
     expect(total[0]).toBe('TOTAL')
@@ -176,10 +192,10 @@ describe('reporte Excel', () => {
     expect(total[3]).toBe(382000)
     expect(total[4]).toBe(595000)
     expect(total[8]).toBe(512000)
-    expect(total[9]).toBe(44)
-    expect(total[11]).toBe(Math.round(595000 / 44))
-    expect(total[12]).toBe(Math.round(595000 / 23.5))
-    expect(ws.autoFilter).toBe('A4:M6')
+    expect(total[9]).toBe(2)
+    expect(total[10]).toBe(Math.round(595000 / 2))
+    expect(total).toHaveLength(11)
+    expect(ws.autoFilter).toBe('A4:K6')
   })
 
   it('Categorías agrupa por mes, tipo y categoría', async () => {
@@ -200,11 +216,10 @@ describe('reporte Excel', () => {
     const mov = wb.getWorksheet('Movimientos')!
     expect(String(mov.getCell('A5').value)).toContain('Sin movimientos registrados')
     expect(mov.autoFilter).toBeUndefined()
-    const resumen = wb.getWorksheet('Resumen')!
-    expect(resumen.getCell('B7').value).toBe(0)
-    const mensual = wb.getWorksheet('Mensual')!
-    expect(String(mensual.getCell('A5').value)).toContain('Sin movimientos registrados')
-    const categorias = wb.getWorksheet('Categorías')!
-    expect(String(categorias.getCell('A5').value)).toContain('Sin movimientos registrados')
+    expect(wb.getWorksheet('Resumen')!.getCell('B7').value).toBe(0)
+    expect(String(wb.getWorksheet('Mensual')!.getCell('A5').value)).toContain('Sin movimientos registrados')
+    expect(String(wb.getWorksheet('Categorías')!.getCell('A5').value)).toContain('Sin movimientos registrados')
+    const uber = wb.getWorksheet('Uber')!
+    expect(String(uber.getCell('A13').value ?? '')).not.toBe('')
   })
 })

@@ -31,8 +31,8 @@ const OPTIONS: {
   },
   {
     kind: 'uber',
-    title: 'Ingreso de Uber',
-    subtitle: 'Viajes, bonos o propinas que recibiste de Uber',
+    title: 'Viaje de Uber',
+    subtitle: 'Anota la ganancia de un viaje',
     icon: Bike,
     tone: 'uber',
   },

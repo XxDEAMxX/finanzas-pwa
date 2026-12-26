@@ -49,15 +49,15 @@ function tx(partial: Partial<Transaction> & Pick<Transaction, 'id' | 'type' | 'a
 }
 
 const SAMPLE: Transaction[] = [
-  tx({ id: 'u1', type: 'income', amount: 185000, date: '2026-12-23', source: 'uber', category: 'uber_viajes', trips: 14, hours: 7.5 }),
-  tx({ id: 'u2', type: 'income', amount: 95000, date: '2026-12-19', source: 'uber', category: 'uber_viajes', trips: 8, hours: 4.5 }),
+  tx({ id: 'u1', type: 'income', amount: 185000, date: '2026-12-23', source: 'uber', category: 'uber_viajes' }),
+  tx({ id: 'u2', type: 'income', amount: 95000, date: '2026-12-19', source: 'uber', category: 'uber_viajes' }),
   tx({ id: 'u3', type: 'income', amount: 30000, date: '2026-12-20', source: 'other', category: 'bonos', paymentMethod: 'transferencia' }),
   tx({ id: 'o1', type: 'income', amount: 620000, date: '2026-12-15', source: 'other', category: 'salario' }),
   tx({ id: 'g1', type: 'expense', amount: 45000, date: '2026-12-23', scope: 'work', category: 'gasolina' }),
   tx({ id: 'g2', type: 'expense', amount: 85000, date: '2026-12-21', scope: 'work', category: 'mantenimiento' }),
   tx({ id: 'g3', type: 'expense', amount: 750000, date: '2026-12-20', scope: 'personal', category: 'arriendo' }),
   tx({ id: 'g4', type: 'expense', amount: 20000, date: '2026-12-22', scope: 'personal', category: 'alimentacion' }),
-  tx({ id: 'u4', type: 'income', amount: 410000, date: '2026-11-28', source: 'uber', category: 'uber_viajes', trips: 30, hours: 16 }),
+  tx({ id: 'u4', type: 'income', amount: 410000, date: '2026-11-28', source: 'uber', category: 'uber_viajes' }),
   tx({ id: 'g5', type: 'expense', amount: 38000, date: '2026-11-10', scope: 'work', category: 'gasolina' }),
   tx({ id: 'o2', type: 'income', amount: 580000, date: '2026-11-05', source: 'other', category: 'salario' }),
 ]
@@ -143,17 +143,18 @@ describe('cálculos financieros', () => {
     expect(s.workExpenses).toBe(130000)
     expect(s.personalExpenses).toBe(770000)
     expect(s.uberRealProfit).toBe(150000)
-    expect(s.uberTrips).toBe(22)
-    expect(s.uberHours).toBe(12)
-    expect(s.uberPerTrip).toBeCloseTo(280000 / 22)
-    expect(s.uberPerHour).toBeCloseTo(280000 / 12)
+    // Cada ingreso de la categoría Uber cuenta como un viaje.
+    expect(s.uberTrips).toBe(2)
+    expect(s.uberPerTrip).toBeCloseTo(280000 / 2)
+    expect(s.uberPerHour).toBeUndefined()
+    expect(s.uberHours).toBeUndefined()
     expect(s.savingsRate).toBeCloseTo((30000 / 930000) * 100)
     expect(s.count).toBe(8)
   })
 
   it('maneja meses vacíos sin dividir por cero', () => {
     const s = summarizeMonth(SAMPLE, '2026-10')
-    expect(s).toMatchObject({ income: 0, expenses: 0, balance: 0, uberPerTrip: 0, uberPerHour: 0, savingsRate: 0, count: 0 })
+    expect(s).toMatchObject({ income: 0, expenses: 0, balance: 0, uberTrips: 0, uberPerTrip: 0, savingsRate: 0, count: 0 })
   })
 
   it('calcula la ganancia real aunque sea negativa', () => {
@@ -167,7 +168,7 @@ describe('cálculos financieros', () => {
     expect(s.uberRealProfit).toBe(-50000)
     expect(s.balance).toBe(-50000)
     expect(s.savingsRate).toBe(-50)
-    expect(s.uberPerTrip).toBe(0)
+    expect(s.uberPerTrip).toBe(100000) // 1 ingreso de Uber = 1 viaje
   })
 
   it('agrupa gastos por categoría, ordena y calcula porcentajes', () => {
