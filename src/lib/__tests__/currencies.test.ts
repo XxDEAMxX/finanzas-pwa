@@ -7,6 +7,7 @@ import {
   convertTransaction,
   formatAmount,
   formatCurrency,
+  formatDollarAmount,
   formatRateLine,
   formatRateValue,
   formatSignedCurrency,
@@ -32,6 +33,9 @@ describe('monedas y formato', () => {
     expect(formatAmount(-50000, 'COP')).toBe('-50.000')
     expect(formatAmount(1234.5, 'USD')).toBe('1.234,50')
     expect(formatAmount(0.5, 'CAD')).toBe('0,50')
+    expect(formatDollarAmount(1234.5, 'USD')).toBe('$ 1.234,50')
+    expect(formatDollarAmount(0.5, 'CAD')).toBe('$ 0,50')
+    expect(formatDollarAmount(-50000, 'COP')).toBe('-$ 50.000')
   })
 
   it('redondea según la moneda', () => {

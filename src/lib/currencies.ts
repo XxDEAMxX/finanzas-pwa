@@ -80,6 +80,13 @@ export function formatCurrency(amount: number, currency: CurrencyCode): string {
     : `${meta.symbol} ${value}`
 }
 
+/** Formato con "$" para todas las divisas (sin US$/CA$), usado en Cuentas. */
+export function formatDollarAmount(amount: number, currency: CurrencyCode): string {
+  const code = isCurrencyCode(currency) ? currency : 'COP'
+  const value = formatAmount(amount, code)
+  return value.startsWith('-') ? `-$ ${value.slice(1)}` : `$ ${value}`
+}
+
 export function formatSignedCurrency(
   amount: number,
   type: TxType,

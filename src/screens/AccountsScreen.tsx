@@ -28,7 +28,7 @@ import {
   CURRENCY_CODES,
   amountToInputValue,
   currencyMeta,
-  formatCurrency,
+  formatDollarAmount,
   parseCurrencyAmount,
   roundMoney,
 } from '../lib/currencies'
@@ -66,7 +66,7 @@ interface AccountsScreenProps {
 
 function signedAmount(amount: number, currency: CurrencyCode): string {
   const sign = amount > 0 ? '+' : amount < 0 ? '-' : ''
-  return `${sign}${formatCurrency(Math.abs(amount), currency)}`
+  return `${sign}${formatDollarAmount(Math.abs(amount), currency)}`
 }
 
 // ── Hoja: mover dinero entre cuentas ──────────────────────────────────────
@@ -132,7 +132,7 @@ function TransferSheet({
     }
     if (amount > available + 0.001) {
       setError(
-        `No tienes saldo suficiente en ${accountName(fromAccountId, customAccounts)} (${formatCurrency(
+        `No tienes saldo suficiente en ${accountName(fromAccountId, customAccounts)} (${formatDollarAmount(
           available,
           currency,
         )}).`,
@@ -244,7 +244,7 @@ function TransferSheet({
 
           <div className="transfer-available">
             <span>Saldo disponible en {accountName(fromAccountId, customAccounts)}</span>
-            <strong>{formatCurrency(available, currency)}</strong>
+            <strong>{formatDollarAmount(available, currency)}</strong>
           </div>
 
           <div className="amount-block">
@@ -437,7 +437,7 @@ function AdjustSheet({
 
           <div className="transfer-available">
             <span>Saldo actual</span>
-            <strong>{formatCurrency(current, currency)}</strong>
+            <strong>{formatDollarAmount(current, currency)}</strong>
           </div>
 
           <div className="amount-block">
@@ -650,13 +650,13 @@ export function AccountsScreen({
       title = `Transferencia ${from} → ${to}`
       subtitle = movement.note
       if (historyFilter === 'ALL') {
-        amountText = formatCurrency(movement.transfer.amount, movement.currency)
+        amountText = formatDollarAmount(movement.transfer.amount, movement.currency)
         amountClass = 'is-transfer'
       } else if (historyFilter === movement.transfer.fromAccountId) {
-        amountText = `-${formatCurrency(movement.transfer.amount, movement.currency)}`
+        amountText = `-${formatDollarAmount(movement.transfer.amount, movement.currency)}`
         amountClass = 'is-expense'
       } else {
-        amountText = `+${formatCurrency(movement.transfer.amount, movement.currency)}`
+        amountText = `+${formatDollarAmount(movement.transfer.amount, movement.currency)}`
         amountClass = 'is-income'
       }
     } else if (movement.kind === 'adjustment' && movement.adjustment) {
@@ -701,11 +701,11 @@ export function AccountsScreen({
                 Dinero total
               </span>
               <strong className="accounts-total">
-                {formatCurrency(totals.totalDisplay, displayCurrency)}
+                {formatDollarAmount(totals.totalDisplay, displayCurrency)}
               </strong>
               <p className="accounts-total-sub">
-                En físico: {formatCurrency(totals.cashDisplay, displayCurrency)} · En cuentas:{' '}
-                {formatCurrency(totals.accountsDisplay, displayCurrency)}
+                En físico: {formatDollarAmount(totals.cashDisplay, displayCurrency)} · En cuentas:{' '}
+                {formatDollarAmount(totals.accountsDisplay, displayCurrency)}
               </p>
             </div>
             <div className="accounts-display" role="group" aria-label="Ver el dinero total en">
@@ -731,7 +731,7 @@ export function AccountsScreen({
                   <span className="accounts-currency-name">
                     {code} <small>{meta.name}</small>
                   </span>
-                  <strong>{formatCurrency(totals.total[code], code)}</strong>
+                  <strong>{formatDollarAmount(totals.total[code], code)}</strong>
                 </div>
               )
             })}
@@ -745,7 +745,7 @@ export function AccountsScreen({
             </span>
             <div>
               <span>En físico</span>
-              <strong>{formatCurrency(totals.cashDisplay, displayCurrency)}</strong>
+              <strong>{formatDollarAmount(totals.cashDisplay, displayCurrency)}</strong>
             </div>
           </div>
           <div className="card accounts-split-card">
@@ -754,7 +754,7 @@ export function AccountsScreen({
             </span>
             <div>
               <span>En cuentas</span>
-              <strong>{formatCurrency(totals.accountsDisplay, displayCurrency)}</strong>
+              <strong>{formatDollarAmount(totals.accountsDisplay, displayCurrency)}</strong>
             </div>
           </div>
         </div>
@@ -816,12 +816,12 @@ export function AccountsScreen({
                     {lines.map((code) => (
                       <div key={code} className="account-balance-line">
                         <span>{code}</span>
-                        <strong>{formatCurrency(balances[account.id][code], code)}</strong>
+                        <strong>{formatDollarAmount(balances[account.id][code], code)}</strong>
                       </div>
                     ))}
                     {showConverted ? (
                       <small className="account-balance-converted">
-                        ≈ {formatCurrency(displayBalance, displayCurrency)}
+                        ≈ {formatDollarAmount(displayBalance, displayCurrency)}
                       </small>
                     ) : null}
                   </div>

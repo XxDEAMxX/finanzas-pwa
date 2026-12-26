@@ -127,6 +127,8 @@ for (const expected of ['Efectivo', 'Nu', 'Nequi', 'Daviplata', 'Banco', 'Otro']
 assert.ok((await text('.accounts-hero')).includes('$ 0'), 'dinero total inicial en 0');
 const firstTile = await text('.accounts-currency-tile');
 assert.ok(firstTile.includes('COP') && firstTile.includes('$ 0'), 'tarjeta de divisa con símbolo: ' + firstTile);
+const heroInitial = await text('.accounts-hero');
+assert.ok(!heroInitial.includes('US$') && !heroInitial.includes('CA$'), 'sin US$ ni CA$ en Cuentas: ' + heroInitial);
 assert.ok((await text('.accounts-split')).includes('En físico') && (await text('.accounts-split')).includes('En cuentas'), 'resumen físico vs cuentas');
 await page.screenshot({ path: `${SHOTS}/accounts-empty.png` });
 
