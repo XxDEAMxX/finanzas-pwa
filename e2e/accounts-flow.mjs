@@ -124,6 +124,8 @@ for (const expected of ['Efectivo', 'Nu', 'Nequi', 'Daviplata', 'Banco', 'Otro']
   assert.ok(cardsText.includes(expected), `cuenta "${expected}" visible`);
 }
 assert.ok((await text('.accounts-hero')).includes('$ 0'), 'dinero total inicial en 0');
+const firstTile = await text('.accounts-currency-tile');
+assert.ok(firstTile.includes('COP') && firstTile.includes('0') && !firstTile.includes('$'), 'tarjeta de divisa solo con valor: ' + firstTile);
 assert.ok((await text('.accounts-split')).includes('En físico') && (await text('.accounts-split')).includes('En cuentas'), 'resumen físico vs cuentas');
 await page.screenshot({ path: `${SHOTS}/accounts-empty.png` });
 
@@ -133,27 +135,29 @@ await adjustBalance('Nu', 300000, 'Saldo inicial');
 assert.ok((await text('.accounts-hero')).includes('$ 500.000'), 'total tras saldos iniciales: ' + (await text('.accounts-hero')));
 let splitText = await text('.accounts-split');
 assert.ok(splitText.includes('$ 200.000') && splitText.includes('$ 300.000'), 'físico vs cuentas: ' + splitText);
-assert.ok((await accountCard('Efectivo').innerText()).includes('$ 200.000'), 'saldo Efectivo');
-assert.ok((await accountCard('Nu').innerText()).includes('$ 300.000'), 'saldo Nu');
+const efectivoInicial = await accountCard('Efectivo').innerText();
+assert.ok(efectivoInicial.includes('COP') && efectivoInicial.includes('200.000') && !efectivoInicial.includes('$'), 'saldo Efectivo solo con valor: ' + efectivoInicial);
+const nuInicial = await accountCard('Nu').innerText();
+assert.ok(nuInicial.includes('COP') && nuInicial.includes('300.000') && !nuInicial.includes('$'), 'saldo Nu solo con valor: ' + nuInicial);
 
 // 3. Ingreso recibido en Nu y gasto pagado en efectivo
 await addTx({ kind: 'income', amount: '150000', category: 'Salario', method: 'Nu', description: 'Pago cliente', date: '2026-12-26' });
 await goAccounts();
-assert.ok((await accountCard('Nu').innerText()).includes('$ 450.000'), 'Nu suma el ingreso: ' + (await accountCard('Nu').innerText()));
+assert.ok((await accountCard('Nu').innerText()).includes('450.000'), 'Nu suma el ingreso: ' + (await accountCard('Nu').innerText()));
 assert.ok((await text('.accounts-hero')).includes('$ 650.000'), 'total tras ingreso: ' + (await text('.accounts-hero')));
 await addTx({ kind: 'expense', amount: '20000', category: 'Alimentación', method: 'Efectivo', description: 'Almuerzo', date: '2026-12-26' });
 await goAccounts();
-assert.ok((await accountCard('Efectivo').innerText()).includes('$ 180.000'), 'Efectivo resta el gasto: ' + (await accountCard('Efectivo').innerText()));
+assert.ok((await accountCard('Efectivo').innerText()).includes('180.000'), 'Efectivo resta el gasto: ' + (await accountCard('Efectivo').innerText()));
 assert.ok((await text('.accounts-hero')).includes('$ 630.000'), 'total tras gasto: ' + (await text('.accounts-hero')));
 
 // 4. Mover dinero: efectivo → Nu y Nu → efectivo (no cambia el total)
 await transfer('Efectivo', 'Nu', '50000', 'Paso a Nu');
-assert.ok((await accountCard('Efectivo').innerText()).includes('$ 130.000'), 'Efectivo tras transferir a Nu');
-assert.ok((await accountCard('Nu').innerText()).includes('$ 500.000'), 'Nu tras recibir efectivo');
+assert.ok((await accountCard('Efectivo').innerText()).includes('130.000'), 'Efectivo tras transferir a Nu');
+assert.ok((await accountCard('Nu').innerText()).includes('500.000'), 'Nu tras recibir efectivo');
 assert.ok((await text('.accounts-hero')).includes('$ 630.000'), 'la transferencia no cambia el total');
 await transfer('Nu', 'Efectivo', '30000', 'Retiro a efectivo');
-assert.ok((await accountCard('Efectivo').innerText()).includes('$ 160.000'), 'Efectivo tras retiro de Nu');
-assert.ok((await accountCard('Nu').innerText()).includes('$ 470.000'), 'Nu tras enviar a efectivo');
+assert.ok((await accountCard('Efectivo').innerText()).includes('160.000'), 'Efectivo tras retiro de Nu');
+assert.ok((await accountCard('Nu').innerText()).includes('470.000'), 'Nu tras enviar a efectivo');
 assert.ok((await text('.accounts-hero')).includes('$ 630.000'), 'total sigue igual tras transferencias');
 splitText = await text('.accounts-split');
 assert.ok(splitText.includes('$ 160.000') && splitText.includes('$ 470.000'), 'físico vs cuentas tras transferencias: ' + splitText);
@@ -253,8 +257,8 @@ assert.ok(movText.includes('Nu') && movText.includes('Pago cliente'), 'Movimient
 await page.reload({ waitUntil: 'networkidle' });
 await page.waitForSelector('.screen');
 await goAccounts();
-assert.ok((await accountCard('Efectivo').innerText()).includes('$ 160.000'), 'Efectivo persiste');
-assert.ok((await accountCard('Nu').innerText()).includes('$ 470.000'), 'Nu persiste');
+assert.ok((await accountCard('Efectivo').innerText()).includes('160.000'), 'Efectivo persiste');
+assert.ok((await accountCard('Nu').innerText()).includes('470.000'), 'Nu persiste');
 assert.ok((await text('.accounts-hero')).includes('$ 630.000'), 'total persiste');
 assert.ok((await text('.account-history-card')).includes('Transferencia Efectivo → Nu'), 'trazabilidad persiste');
 

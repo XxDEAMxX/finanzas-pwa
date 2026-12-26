@@ -56,8 +56,8 @@ export function roundRate(value: number): number {
 
 const integerFormatter = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 })
 
-/** Formato nativo por moneda: $ 1.234.567 / US$ 1.234,56 / CA$ 1.234,56 */
-export function formatCurrency(amount: number, currency: CurrencyCode): string {
+/** Solo el valor numérico con separadores, sin símbolo de moneda. */
+export function formatAmount(amount: number, currency: CurrencyCode): string {
   const code = isCurrencyCode(currency) ? currency : 'COP'
   const rounded = roundMoney(amount, code)
   const meta = currencyMeta(code)
@@ -65,9 +65,19 @@ export function formatCurrency(amount: number, currency: CurrencyCode): string {
   const sign = rounded < 0 ? '-' : ''
   const intPart = Math.floor(abs + 1e-9)
   const grouped = integerFormatter.format(intPart)
-  if (meta.decimals === 0) return `${sign}${meta.symbol} ${grouped}`
+  if (meta.decimals === 0) return `${sign}${grouped}`
   const decimalPart = Math.round((abs - intPart) * 100)
-  return `${sign}${meta.symbol} ${grouped},${String(decimalPart).padStart(2, '0')}`
+  return `${sign}${grouped},${String(decimalPart).padStart(2, '0')}`
+}
+
+/** Formato nativo por moneda: $ 1.234.567 / US$ 1.234,56 / CA$ 1.234,56 */
+export function formatCurrency(amount: number, currency: CurrencyCode): string {
+  const code = isCurrencyCode(currency) ? currency : 'COP'
+  const meta = currencyMeta(code)
+  const value = formatAmount(amount, code)
+  return value.startsWith('-')
+    ? `-${meta.symbol} ${value.slice(1)}`
+    : `${meta.symbol} ${value}`
 }
 
 export function formatSignedCurrency(

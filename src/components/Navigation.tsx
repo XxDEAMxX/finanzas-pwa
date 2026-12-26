@@ -81,7 +81,7 @@ export function Sidebar({ tab, count, onNavigate, onNew }: SidebarProps) {
           </span>
         </div>
       </div>
-      <p className="sidebar-version">Ruta 1.10.0 · Finanzas personales</p>
+      <p className="sidebar-version">Ruta 1.10.1 · Finanzas personales</p>
     </aside>
   )
 }

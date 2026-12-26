@@ -5,6 +5,7 @@ import {
   conversionNote,
   convertCurrency,
   convertTransaction,
+  formatAmount,
   formatCurrency,
   formatRateLine,
   formatRateValue,
@@ -27,6 +28,10 @@ describe('monedas y formato', () => {
     expect(formatCurrency(12.345, 'USD')).toBe('US$ 12,35')
     expect(formatSignedCurrency(1200, 'income', 'USD')).toBe('+US$ 1.200,00')
     expect(formatSignedCurrency(1200, 'expense', 'CAD')).toBe('-CA$ 1.200,00')
+    expect(formatAmount(1234567, 'COP')).toBe('1.234.567')
+    expect(formatAmount(-50000, 'COP')).toBe('-50.000')
+    expect(formatAmount(1234.5, 'USD')).toBe('1.234,50')
+    expect(formatAmount(0.5, 'CAD')).toBe('0,50')
   })
 
   it('redondea según la moneda', () => {
