@@ -1,0 +1,40 @@
+{
+  "name": "ruta-finanzas",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc -b && vite build",
+    "build:pages": "VITE_BASE=/finanzas-pwa/ npm run build",
+    "preview": "vite preview --host",
+    "lint": "oxlint",
+    "test": "vitest run",
+    "assets": "node scripts/generate-assets.mjs",
+    "test:e2e": "node e2e/full-flow.mjs",
+    "test:e2e:webkit": "BROWSER=webkit node e2e/full-flow.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
+    "exceljs": "^4.4.0",
+    "idb": "^8.0.4",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "fake-indexeddb": "^6.2.9",
+    "oxlint": "^1.98.0",
+    "playwright": "^1.66.1",
+    "sharp": "^0.35.6",
+    "typescript": "~7.1.2",
+    "vite": "^8.4.5",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  },
+  "description": "Ruta · PWA de finanzas personales y Uber Moto (offline, local-first, exportación a Excel)."
+}

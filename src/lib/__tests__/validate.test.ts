@@ -1,0 +1,171 @@
+import { describe, expect, it } from 'vitest'
+import {
+  DEFAULT_SETTINGS,
+  createBackupFile,
+  newId,
+  normalizeSettings,
+  normalizeTransaction,
+  normalizeTransactions,
+  parseBackup,
+} from '../validate'
+import type { Transaction } from '../../types'
+
+const baseTx: Transaction = {
+  id: 'tx-1',
+  type: 'income',
+  amount: 185000,
+  date: '2026-12-23',
+  category: 'uber_viajes',
+  description: 'Turno de la mañana',
+  paymentMethod: 'transferencia',
+  source: 'uber',
+  trips: 14,
+  hours: 7.5,
+  createdAt: '2026-12-23T15:00:00.000Z',
+  updatedAt: '2026-12-23T15:00:00.000Z',
+}
+
+describe('normalizeSettings', () => {
+  it('devuelve valores por defecto ante datos inválidos', () => {
+    expect(normalizeSettings(null)).toEqual(DEFAULT_SETTINGS)
+    expect(normalizeSettings('texto')).toEqual(DEFAULT_SETTINGS)
+    expect(normalizeSettings({ userName: '  Juan Pérez  ', monthlyBudget: 0, uberGoal: -5 })).toEqual({
+      userName: 'Juan Pérez',
+      monthlyBudget: null,
+      uberGoal: null,
+    })
+  })
+
+  it('redondea metas y limita el nombre', () => {
+    const s = normalizeSettings({ userName: 'a'.repeat(50), monthlyBudget: 1200000.6, uberGoal: '800000' })
+    expect(s.userName).toHaveLength(30)
+    expect(s.monthlyBudget).toBe(1200001)
+    expect(s.uberGoal).toBeNull()
+  })
+})
+
+describe('normalizeTransaction', () => {
+  it('conserva un movimiento válido', () => {
+    expect(normalizeTransaction(baseTx)).toEqual(baseTx)
+  })
+
+  it('rechaza registros sin tipo, monto o fecha válidos', () => {
+    expect(normalizeTransaction(null)).toBeNull()
+    expect(normalizeTransaction({ ...baseTx, type: 'otro' })).toBeNull()
+    expect(normalizeTransaction({ ...baseTx, amount: 0 })).toBeNull()
+    expect(normalizeTransaction({ ...baseTx, amount: -500 })).toBeNull()
+    expect(normalizeTransaction({ ...baseTx, amount: 'abc' })).toBeNull()
+    expect(normalizeTransaction({ ...baseTx, date: '2026-02-31' })).toBeNull()
+  })
+
+  it('sanea campos de un gasto de trabajo', () => {
+    const result = normalizeTransaction({
+      type: 'expense',
+      amount: '45000.4',
+      date: '2026-12-23',
+      category: 'gasolina',
+      scope: 'work',
+      paymentMethod: 'inventado',
+      description: '  Tanqueada  ',
+      trips: 10,
+      hours: 5,
+    })
+    expect(result).not.toBeNull()
+    expect(result).toMatchObject({
+      type: 'expense',
+      amount: 45000,
+      category: 'gasolina',
+      scope: 'work',
+      paymentMethod: 'otro',
+      description: 'Tanqueada',
+    })
+    expect(result?.trips).toBeUndefined()
+    expect(result?.hours).toBeUndefined()
+    expect(result?.source).toBeUndefined()
+    expect(result?.id).toBeTruthy()
+    expect(result?.createdAt).toBeTruthy()
+  })
+
+  it('infiere origen y corrige categorías incoherentes', () => {
+    const uber = normalizeTransaction({ type: 'income', amount: 50000, date: '2026-12-01', category: 'salario' })
+    expect(uber).toMatchObject({ source: 'other', category: 'salario' })
+    const unknown = normalizeTransaction({ type: 'income', amount: 50000, date: '2026-12-01', category: 'no_existe' })
+    expect(unknown).toMatchObject({ source: 'other', category: 'otros_ingresos' })
+
+    const uber2 = normalizeTransaction({ type: 'income', amount: 50000, date: '2026-12-01', source: 'uber', category: 'salario' })
+    expect(uber2).toMatchObject({ source: 'uber', category: 'uber_viajes' })
+
+    const work = normalizeTransaction({ type: 'expense', amount: 50000, date: '2026-12-01', category: 'alimentacion', scope: 'work' })
+    expect(work).toMatchObject({ scope: 'work', category: 'otros_trabajo' })
+  })
+
+  it('limita viajes y horas del ingreso Uber', () => {
+    const result = normalizeTransaction({
+      ...baseTx,
+      trips: '1200',
+      hours: '30',
+    })
+    expect(result?.trips).toBe(1000)
+    expect(result?.hours).toBeUndefined()
+
+    const decimal = normalizeTransaction({ ...baseTx, hours: '6,555' })
+    expect(decimal?.hours).toBe(6.56)
+
+    const other = normalizeTransaction({ ...baseTx, source: 'other', category: 'salario', trips: 10, hours: 5 })
+    expect(other?.trips).toBeUndefined()
+    expect(other?.hours).toBeUndefined()
+  })
+
+  it('genera IDs únicos si hay duplicados', () => {
+    const { transactions } = normalizeTransactions([baseTx, { ...baseTx }, { ...baseTx }])
+    expect(transactions).toHaveLength(3)
+    expect(new Set(transactions.map((t) => t.id)).size).toBe(3)
+    const a = newId()
+    const b = newId()
+    expect(a).not.toBe(b)
+  })
+})
+
+describe('copias de seguridad', () => {
+  const settings = { userName: 'Juan', monthlyBudget: 1200000, uberGoal: 1000000 }
+
+  it('crea y lee una copia válida', () => {
+    const backup = createBackupFile([baseTx], settings)
+    expect(backup).toMatchObject({ app: 'ruta', kind: 'backup', version: 1 })
+    const parsed = parseBackup(JSON.stringify(backup))
+    expect(parsed.transactions).toEqual([baseTx])
+    expect(parsed.settings).toEqual(settings)
+    expect(parsed.skipped).toBe(0)
+  })
+
+  it('acepta un arreglo simple de movimientos', () => {
+    const parsed = parseBackup(JSON.stringify([baseTx]))
+    expect(parsed.transactions).toHaveLength(1)
+    expect(parsed.settings).toEqual(DEFAULT_SETTINGS)
+  })
+
+  it('lanza errores claros con archivos inválidos', () => {
+    expect(() => parseBackup('no-es-json')).toThrow(/no es una copia/i)
+    expect(() => parseBackup('{"app":"otra","transactions":[]}')).toThrow(/no fue creado por Ruta/i)
+    expect(() => parseBackup('{"hola":"mundo"}')).toThrow(/no contiene una lista/i)
+    expect(() => parseBackup('[{"type":"income","amount":0,"date":"2026-12-23"}]')).toThrow(/Ningún movimiento/i)
+  })
+
+  it('omite registros inválidos e informa cuántos', () => {
+    const backup = createBackupFile([baseTx, { ...baseTx, id: 'tx-2' }], settings)
+    const raw = JSON.parse(JSON.stringify(backup))
+    raw.transactions.push({ type: 'expense', amount: -10, date: '2026-12-23' })
+    raw.transactions.push({ foo: 'bar' })
+    const parsed = parseBackup(JSON.stringify(raw))
+    expect(parsed.transactions).toHaveLength(2)
+    expect(parsed.skipped).toBe(2)
+    expect(parsed.settings).toEqual(settings)
+  })
+
+  it('permite una copia vacía explícita', () => {
+    const backup = createBackupFile([], settings)
+    const parsed = parseBackup(JSON.stringify(backup))
+    expect(parsed.transactions).toEqual([])
+    expect(parsed.settings).toEqual(settings)
+  })
+})

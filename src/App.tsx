@@ -1,0 +1,661 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { FileUp as FileUpIcon, Trash2 as TrashIcon, User, WifiOff } from 'lucide-react'
+import type {
+  QuickAddKind,
+  Settings,
+  StorageInfo,
+  Tab,
+  ToastAction,
+  ToastMessage,
+  Transaction,
+  TxFormSeed,
+} from './types'
+import { currentMonthKey, monthKeyOf } from './lib/dates'
+import {
+  canShareFile,
+  createObjectUrl,
+  downloadBlob,
+  isIOS,
+  isOnline,
+  makeFile,
+  readFileText,
+  shareFile,
+} from './lib/delivery'
+import { createExcelFile } from './lib/excel'
+import { formatNumber, initials, pluralize } from './lib/format'
+import {
+  getPersisted,
+  loadSnapshot,
+  makeBackupJson,
+  requestPersistent,
+  saveSnapshot,
+} from './lib/storage'
+import {
+  DEFAULT_SETTINGS,
+  parseBackup,
+  type ParsedBackup,
+} from './lib/validate'
+import { BrandMark } from './components/Brand'
+import { ConfirmDialog } from './components/ConfirmDialog'
+import {
+  ExportReadySheet,
+  type ExcelFilePayload,
+} from './components/ExportReadySheet'
+import { MonthPicker } from './components/MonthNav'
+import { BottomNav, Sidebar } from './components/Navigation'
+import { QuickAddSheet } from './components/QuickAddSheet'
+import { Toast } from './components/Toast'
+import { TransactionSheet } from './components/TransactionSheet'
+import { Dashboard } from './screens/Dashboard'
+import { Insights } from './screens/Insights'
+import { Movements } from './screens/Movements'
+import { SettingsScreen } from './screens/SettingsScreen'
+
+interface TxFormState {
+  initial?: Transaction
+  seed?: TxFormSeed
+  formKey: number
+}
+
+function seedForKind(kind: QuickAddKind): TxFormSeed {
+  if (kind === 'uber') {
+    return {
+      type: 'income',
+      source: 'uber',
+      category: 'uber_viajes',
+      paymentMethod: 'transferencia',
+    }
+  }
+  if (kind === 'income') {
+    return {
+      type: 'income',
+      source: 'other',
+      category: 'otros_ingresos',
+      paymentMethod: 'efectivo',
+    }
+  }
+  return {
+    type: 'expense',
+    scope: 'personal',
+    category: 'alimentacion',
+    paymentMethod: 'efectivo',
+  }
+}
+
+export default function App() {
+  const [loaded, setLoaded] = useState(false)
+  const [tab, setTab] = useState<Tab>('home')
+  const [month, setMonth] = useState(currentMonthKey())
+  const [transactions, setTransactions] = useState<Transaction[]>([])
+  const [settings, setSettings] = useState<Settings>({ ...DEFAULT_SETTINGS })
+  const [storage, setStorage] = useState<StorageInfo>({
+    idbOk: true,
+    localOk: true,
+    persisted: false,
+    recovered: false,
+  })
+  const [toast, setToast] = useState<ToastMessage | null>(null)
+  const [quickAddOpen, setQuickAddOpen] = useState(false)
+  const [txForm, setTxForm] = useState<TxFormState | null>(null)
+  const [monthPickerOpen, setMonthPickerOpen] = useState(false)
+  const [pendingImport, setPendingImport] = useState<ParsedBackup | null>(null)
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [excelReady, setExcelReady] = useState<ExcelFilePayload | null>(null)
+  const [excelUrl, setExcelUrl] = useState<string | null>(null)
+  const [shareSupported, setShareSupported] = useState(false)
+  const [sharing, setSharing] = useState(false)
+  const [online, setOnline] = useState(() => isOnline())
+
+  const txsRef = useRef<Transaction[]>([])
+  const settingsRef = useRef<Settings>({ ...DEFAULT_SETTINGS })
+  const toastTimer = useRef<number | null>(null)
+  const formSeq = useRef(0)
+  const excelUrlRef = useRef<string | null>(null)
+
+  const dismissToast = useCallback(() => {
+    if (toastTimer.current) {
+      window.clearTimeout(toastTimer.current)
+      toastTimer.current = null
+    }
+    setToast(null)
+  }, [])
+
+  const showToast = useCallback(
+    (
+      message: string,
+      options?: {
+        tone?: ToastMessage['tone']
+        action?: ToastAction
+        duration?: number
+      },
+    ) => {
+      if (toastTimer.current) window.clearTimeout(toastTimer.current)
+      const id = Date.now() + Math.random()
+      const tone = options?.tone ?? 'success'
+      setToast({ id, message, tone, action: options?.action })
+      const duration = options?.duration ?? (options?.action ? 6500 : 3200)
+      toastTimer.current = window.setTimeout(() => {
+        setToast((current) => (current?.id === id ? null : current))
+        toastTimer.current = null
+      }, duration)
+    },
+    [],
+  )
+
+  useEffect(() => {
+    return () => {
+      if (toastTimer.current) window.clearTimeout(toastTimer.current)
+    }
+  }, [])
+
+  // Carga inicial de datos locales
+  useEffect(() => {
+    let alive = true
+    void (async () => {
+      const res = await loadSnapshot()
+      if (!alive) return
+      txsRef.current = res.transactions
+      settingsRef.current = res.settings
+      setTransactions(res.transactions)
+      setSettings(res.settings)
+      setStorage((prev) => ({
+        ...prev,
+        idbOk: res.idbOk,
+        localOk: res.localOk,
+        recovered: res.recovered,
+      }))
+      setLoaded(true)
+      if (res.recovered) {
+        showToast('Recuperamos tus datos desde la copia local de este dispositivo.', {
+          tone: 'info',
+        })
+      }
+      const persisted = await getPersisted()
+      if (alive) setStorage((prev) => ({ ...prev, persisted }))
+      if (!persisted) {
+        const granted = await requestPersistent()
+        if (alive && granted) setStorage((prev) => ({ ...prev, persisted: true }))
+      }
+    })()
+    return () => {
+      alive = false
+    }
+  }, [showToast])
+
+  useEffect(() => {
+    const handleOnline = () => setOnline(true)
+    const handleOffline = () => setOnline(false)
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+    return () => {
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
+    }
+  }, [])
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [tab])
+
+  const commit = useCallback(
+    async (nextTxs: Transaction[], nextSettings: Settings = settingsRef.current) => {
+      txsRef.current = nextTxs
+      settingsRef.current = nextSettings
+      setTransactions(nextTxs)
+      setSettings(nextSettings)
+      const res = await saveSnapshot(nextTxs, nextSettings)
+      setStorage((prev) => ({
+        ...prev,
+        idbOk: res.idbOk,
+        localOk: res.localOk,
+        recovered: false,
+      }))
+      if (res.idbOk || res.localOk) {
+        void requestPersistent().then((granted) => {
+          if (granted) {
+            setStorage((prev) => (prev.persisted ? prev : { ...prev, persisted: true }))
+          }
+        })
+      } else {
+        showToast(
+          'No se pudo guardar en este dispositivo. Exporta una copia de tus datos antes de cerrar la app.',
+          { tone: 'error', duration: 6500 },
+        )
+      }
+      return res
+    },
+    [showToast],
+  )
+
+  const navigate = useCallback((next: Tab) => {
+    setTab(next)
+  }, [])
+
+  const openQuickAdd = useCallback(() => setQuickAddOpen(true), [])
+  const openMonthPicker = useCallback(() => setMonthPickerOpen(true), [])
+
+  const startNew = useCallback((kind: QuickAddKind) => {
+    setQuickAddOpen(false)
+    formSeq.current += 1
+    setTxForm({ seed: seedForKind(kind), formKey: formSeq.current })
+  }, [])
+
+  const openEdit = useCallback((tx: Transaction) => {
+    formSeq.current += 1
+    setTxForm({ initial: tx, formKey: formSeq.current })
+  }, [])
+
+  const handleSaveTx = useCallback(
+    async (tx: Transaction) => {
+      const exists = txsRef.current.some((t) => t.id === tx.id)
+      const next = exists
+        ? txsRef.current.map((t) => (t.id === tx.id ? tx : t))
+        : [...txsRef.current, tx]
+      setTxForm(null)
+      const res = await commit(next)
+      if (!(res.idbOk || res.localOk)) return
+      setMonth(monthKeyOf(tx.date))
+      if (exists) {
+        showToast('Movimiento actualizado')
+      } else if (tx.type === 'income') {
+        showToast(tx.source === 'uber' ? 'Ingreso Uber Moto registrado' : 'Ingreso registrado')
+      } else {
+        showToast('Gasto registrado')
+      }
+    },
+    [commit, showToast],
+  )
+
+  const restoreDeleted = useCallback(
+    async (tx: Transaction) => {
+      if (txsRef.current.some((t) => t.id === tx.id)) return
+      const res = await commit([...txsRef.current, tx])
+      if (res.idbOk || res.localOk) showToast('Movimiento restaurado')
+    },
+    [commit, showToast],
+  )
+
+  const handleDelete = useCallback(
+    async (tx: Transaction) => {
+      setTxForm(null)
+      const next = txsRef.current.filter((t) => t.id !== tx.id)
+      const res = await commit(next)
+      if (!(res.idbOk || res.localOk)) return
+      showToast('Movimiento eliminado', {
+        tone: 'info',
+        duration: 6500,
+        action: {
+          label: 'Deshacer',
+          onClick: () => {
+            void restoreDeleted(tx)
+          },
+        },
+      })
+    },
+    [commit, restoreDeleted, showToast],
+  )
+
+  const handleSaveSettings = useCallback(
+    async (next: Settings) => {
+      const res = await commit(txsRef.current, next)
+      if (res.idbOk || res.localOk) showToast('Preferencias guardadas')
+    },
+    [commit, showToast],
+  )
+
+  const revokeExcelUrl = useCallback(() => {
+    if (excelUrlRef.current) {
+      URL.revokeObjectURL(excelUrlRef.current)
+      excelUrlRef.current = null
+    }
+    setExcelUrl(null)
+  }, [])
+
+  const closeExportReady = useCallback(() => {
+    setExcelReady(null)
+    revokeExcelUrl()
+    setSharing(false)
+  }, [revokeExcelUrl])
+
+  useEffect(() => {
+    return () => {
+      if (excelUrlRef.current) URL.revokeObjectURL(excelUrlRef.current)
+    }
+  }, [])
+
+  const handleExportExcel = useCallback(async () => {
+    if (exporting) return
+    setExporting(true)
+    try {
+      const file = await createExcelFile(txsRef.current, settingsRef.current)
+      if (isIOS()) {
+        if (excelUrlRef.current) URL.revokeObjectURL(excelUrlRef.current)
+        const url = createObjectUrl(file.blob)
+        excelUrlRef.current = url
+        setExcelUrl(url)
+        setShareSupported(canShareFile(makeFile(file.blob, file.filename)))
+        setSharing(false)
+        setExcelReady(file)
+      } else {
+        downloadBlob(file.blob, file.filename)
+        showToast(`Excel descargado: ${file.filename}`)
+      }
+    } catch (error) {
+      console.error('Error generando Excel', error)
+      showToast('No se pudo generar el Excel. Intenta de nuevo.', {
+        tone: 'error',
+        duration: 5000,
+      })
+    } finally {
+      setExporting(false)
+    }
+  }, [exporting, showToast])
+
+  const handleShareExcel = useCallback(async () => {
+    if (!excelReady || sharing) return
+    setSharing(true)
+    try {
+      const result = await shareFile(makeFile(excelReady.blob, excelReady.filename))
+      if (result === 'shared') {
+        closeExportReady()
+        showToast('Excel compartido')
+      } else if (result === 'cancelled') {
+        // El usuario cerró la hoja de compartir: dejamos el panel abierto.
+      } else if (result === 'unsupported') {
+        showToast('Compartir no está disponible aquí. Usa “Descargar Excel”.', {
+          tone: 'info',
+        })
+      } else {
+        showToast('No se pudo compartir. Usa “Descargar Excel”.', { tone: 'error' })
+      }
+    } finally {
+      setSharing(false)
+    }
+  }, [closeExportReady, excelReady, sharing, showToast])
+
+  const handleExportBackup = useCallback(async () => {
+    const { text, filename } = makeBackupJson(txsRef.current, settingsRef.current)
+    const blob = new Blob([text], { type: 'application/json' })
+    if (isIOS()) {
+      const file = makeFile(blob, filename)
+      if (canShareFile(file)) {
+        const result = await shareFile(file)
+        if (result === 'shared') {
+          showToast('Copia de seguridad compartida')
+          return
+        }
+        if (result === 'cancelled') return
+      }
+    }
+    downloadBlob(blob, filename)
+    showToast('Copia de seguridad descargada')
+  }, [showToast])
+
+  const handleImportFile = useCallback(
+    async (file: File) => {
+      try {
+        const text = await readFileText(file)
+        const parsed = parseBackup(text)
+        setPendingImport(parsed)
+      } catch (error) {
+        const message =
+          error instanceof Error
+            ? error.message
+            : 'No se pudo leer el archivo de copia de seguridad.'
+        showToast(message, { tone: 'error', duration: 5500 })
+      }
+    },
+    [showToast],
+  )
+
+  const confirmImport = useCallback(async () => {
+    if (!pendingImport) return
+    const imported = pendingImport
+    setPendingImport(null)
+    const res = await commit(imported.transactions, imported.settings)
+    if (!(res.idbOk || res.localOk)) return
+    setMonth(currentMonthKey())
+    const count = imported.transactions.length
+    const base = `Copia restaurada: ${formatNumber(count)} ${pluralize(
+      count,
+      'movimiento',
+      'movimientos',
+    )}`
+    showToast(
+      imported.skipped > 0
+        ? `${base} (${imported.skipped} ${pluralize(
+            imported.skipped,
+            'registro inválido omitido',
+            'registros inválidos omitidos',
+          )}).`
+        : `${base}.`,
+    )
+  }, [commit, pendingImport, showToast])
+
+  const confirmClearAll = useCallback(async () => {
+    setClearConfirmOpen(false)
+    const res = await commit([], { ...DEFAULT_SETTINGS })
+    if (!(res.idbOk || res.localOk)) return
+    setMonth(currentMonthKey())
+    showToast('Todos los datos fueron borrados de este dispositivo.', { tone: 'info' })
+  }, [commit, showToast])
+
+  if (!loaded) {
+    return (
+      <div className="app-loading" role="status" aria-live="polite">
+        <BrandMark size={68} />
+        <span className="app-loading-name">Ruta</span>
+        <span className="app-loading-text">Cargando tus finanzas…</span>
+      </div>
+    )
+  }
+
+  return (
+    <div className="app-shell">
+      <Sidebar
+        tab={tab}
+        count={transactions.length}
+        onNavigate={navigate}
+        onNew={openQuickAdd}
+      />
+
+      <div className="main-wrap">
+        <header className="mobile-top">
+          <button
+            type="button"
+            className="mobile-brand"
+            onClick={() => navigate('home')}
+            aria-label="Ruta, ir a Inicio"
+          >
+            <BrandMark size={33} />
+            <span className="brand-name">Ruta</span>
+          </button>
+          <div className="mobile-top-right">
+            {!online ? (
+              <span className="offline-badge" role="status">
+                <WifiOff size={13} aria-hidden="true" />
+                Sin conexión
+              </span>
+            ) : null}
+            <button
+              type="button"
+              className="avatar-btn"
+              onClick={() => navigate('settings')}
+              aria-label="Ir a Ajustes"
+            >
+              {settings.userName.trim() ? (
+                <span aria-hidden="true">{initials(settings.userName)}</span>
+              ) : (
+                <User size={18} aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </header>
+
+        <main className="main-content" id="main">
+          {tab === 'home' ? (
+            <Dashboard
+              transactions={transactions}
+              settings={settings}
+              month={month}
+              onMonthChange={setMonth}
+              onOpenMonthPicker={openMonthPicker}
+              onQuickAdd={startNew}
+              onEdit={openEdit}
+              onNavigate={navigate}
+            />
+          ) : null}
+          {tab === 'movements' ? (
+            <Movements
+              transactions={transactions}
+              month={month}
+              onMonthChange={setMonth}
+              onOpenMonthPicker={openMonthPicker}
+              onEdit={openEdit}
+              onOpenQuickAdd={openQuickAdd}
+            />
+          ) : null}
+          {tab === 'insights' ? (
+            <Insights
+              transactions={transactions}
+              month={month}
+              onMonthChange={setMonth}
+              onOpenMonthPicker={openMonthPicker}
+              onOpenQuickAdd={openQuickAdd}
+            />
+          ) : null}
+          {tab === 'settings' ? (
+            <SettingsScreen
+              transactions={transactions}
+              settings={settings}
+              storage={storage}
+              exporting={exporting}
+              onSaveSettings={handleSaveSettings}
+              onExportExcel={() => void handleExportExcel()}
+              onExportBackup={() => void handleExportBackup()}
+              onImportFile={(file) => void handleImportFile(file)}
+              onClearAll={() => setClearConfirmOpen(true)}
+            />
+          ) : null}
+        </main>
+      </div>
+
+      <BottomNav tab={tab} onNavigate={navigate} onNew={openQuickAdd} />
+
+      {quickAddOpen ? (
+        <QuickAddSheet onPick={startNew} onClose={() => setQuickAddOpen(false)} />
+      ) : null}
+
+      {txForm ? (
+        <TransactionSheet
+          key={txForm.formKey}
+          initial={txForm.initial}
+          seed={txForm.seed}
+          onSave={(tx) => void handleSaveTx(tx)}
+          onDelete={(tx) => void handleDelete(tx)}
+          onClose={() => setTxForm(null)}
+        />
+      ) : null}
+
+      {monthPickerOpen ? (
+        <MonthPicker
+          month={month}
+          onSelect={(next) => {
+            setMonth(next)
+            setMonthPickerOpen(false)
+          }}
+          onClose={() => setMonthPickerOpen(false)}
+        />
+      ) : null}
+
+      {pendingImport ? (
+        <ConfirmDialog
+          title="¿Restaurar esta copia?"
+          icon={FileUpIcon}
+          confirmLabel="Restaurar copia"
+          onClose={() => setPendingImport(null)}
+          onConfirm={confirmImport}
+          message={
+            <>
+              <p>
+                El archivo contiene{' '}
+                <strong>
+                  {formatNumber(pendingImport.transactions.length)}{' '}
+                  {pluralize(
+                    pendingImport.transactions.length,
+                    'movimiento',
+                    'movimientos',
+                  )}
+                </strong>
+                .{' '}
+                {transactions.length > 0 ? (
+                  <>
+                    Se reemplazarán los{' '}
+                    <strong>
+                      {formatNumber(transactions.length)}{' '}
+                      {pluralize(transactions.length, 'movimiento', 'movimientos')}
+                    </strong>{' '}
+                    y las preferencias actuales de este dispositivo.
+                  </>
+                ) : (
+                  <>Se agregarán a este dispositivo junto con las preferencias del archivo.</>
+                )}
+              </p>
+              {pendingImport.transactions.length === 0 && transactions.length > 0 ? (
+                <p className="confirm-warning">
+                  El archivo no tiene movimientos: al restaurarlo se borrarán todos los
+                  actuales.
+                </p>
+              ) : null}
+              {pendingImport.skipped > 0 ? (
+                <p className="confirm-warning">
+                  Se omitirán {pendingImport.skipped}{' '}
+                  {pluralize(
+                    pendingImport.skipped,
+                    'registro inválido',
+                    'registros inválidos',
+                  )}{' '}
+                  del archivo.
+                </p>
+              ) : null}
+            </>
+          }
+        />
+      ) : null}
+
+      {clearConfirmOpen ? (
+        <ConfirmDialog
+          title="¿Borrar todos tus datos?"
+          icon={TrashIcon}
+          tone="danger"
+          confirmLabel="Sí, borrar todo"
+          onClose={() => setClearConfirmOpen(false)}
+          onConfirm={confirmClearAll}
+          message={
+            <p>
+              Se eliminarán <strong>permanentemente</strong> tus{' '}
+              {formatNumber(transactions.length)}{' '}
+              {pluralize(transactions.length, 'movimiento', 'movimientos')}, tus metas y tu
+              perfil de este dispositivo. No se puede deshacer. Si quieres conservar una
+              copia, cancela y usa “Crear copia (.json)” o “Exportar a Excel”.
+            </p>
+          }
+        />
+      ) : null}
+
+      {excelReady && excelUrl ? (
+        <ExportReadySheet
+          file={excelReady}
+          url={excelUrl}
+          shareSupported={shareSupported}
+          sharing={sharing}
+          onShare={() => void handleShareExcel()}
+          onClose={closeExportReady}
+        />
+      ) : null}
+
+      <Toast key={toast?.id ?? 'none'} toast={toast} onDismiss={dismissToast} />
+    </div>
+  )
+}
