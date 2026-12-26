@@ -28,7 +28,6 @@ import {
   CURRENCY_CODES,
   amountToInputValue,
   currencyMeta,
-  formatAmount,
   formatCurrency,
   parseCurrencyAmount,
   roundMoney,
@@ -732,7 +731,7 @@ export function AccountsScreen({
                   <span className="accounts-currency-name">
                     {code} <small>{meta.name}</small>
                   </span>
-                  <strong>{formatAmount(totals.total[code], code)}</strong>
+                  <strong>{formatCurrency(totals.total[code], code)}</strong>
                 </div>
               )
             })}
@@ -817,7 +816,7 @@ export function AccountsScreen({
                     {lines.map((code) => (
                       <div key={code} className="account-balance-line">
                         <span>{code}</span>
-                        <strong>{formatAmount(balances[account.id][code], code)}</strong>
+                        <strong>{formatCurrency(balances[account.id][code], code)}</strong>
                       </div>
                     ))}
                     {showConverted ? (

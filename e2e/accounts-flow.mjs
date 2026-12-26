@@ -126,7 +126,7 @@ for (const expected of ['Efectivo', 'Nu', 'Nequi', 'Daviplata', 'Banco', 'Otro']
 }
 assert.ok((await text('.accounts-hero')).includes('$ 0'), 'dinero total inicial en 0');
 const firstTile = await text('.accounts-currency-tile');
-assert.ok(firstTile.includes('COP') && firstTile.includes('0') && !firstTile.includes('$'), 'tarjeta de divisa solo con valor: ' + firstTile);
+assert.ok(firstTile.includes('COP') && firstTile.includes('$ 0'), 'tarjeta de divisa con símbolo: ' + firstTile);
 assert.ok((await text('.accounts-split')).includes('En físico') && (await text('.accounts-split')).includes('En cuentas'), 'resumen físico vs cuentas');
 await page.screenshot({ path: `${SHOTS}/accounts-empty.png` });
 
@@ -137,9 +137,9 @@ assert.ok((await text('.accounts-hero')).includes('$ 500.000'), 'total tras sald
 let splitText = await text('.accounts-split');
 assert.ok(splitText.includes('$ 200.000') && splitText.includes('$ 300.000'), 'físico vs cuentas: ' + splitText);
 const efectivoInicial = await accountCard('Efectivo').innerText();
-assert.ok(efectivoInicial.includes('COP') && efectivoInicial.includes('200.000') && !efectivoInicial.includes('$'), 'saldo Efectivo solo con valor: ' + efectivoInicial);
+assert.ok(efectivoInicial.includes('COP') && efectivoInicial.includes('$ 200.000'), 'saldo Efectivo con símbolo: ' + efectivoInicial);
 const nuInicial = await accountCard('Nu').innerText();
-assert.ok(nuInicial.includes('COP') && nuInicial.includes('300.000') && !nuInicial.includes('$'), 'saldo Nu solo con valor: ' + nuInicial);
+assert.ok(nuInicial.includes('COP') && nuInicial.includes('$ 300.000'), 'saldo Nu con símbolo: ' + nuInicial);
 
 // 3. Ingreso recibido en Nu y gasto pagado en efectivo
 await addTx({ kind: 'income', amount: '150000', category: 'Salario', method: 'Nu', description: 'Pago cliente', date: '2026-12-26' });
