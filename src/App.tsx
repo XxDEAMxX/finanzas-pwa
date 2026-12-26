@@ -7,6 +7,7 @@ import type {
   CurrencyFilter,
   CustomAccount,
   CustomCategory,
+  FixedExpense,
   ExchangeRates,
   QuickAddKind,
   Settings,
@@ -474,6 +475,7 @@ export default function App() {
       const res = await commit(nextTxs, {
         ...current,
         customCategories: current.customCategories.filter((c) => c.id !== categoryId),
+        fixedExpenses: current.fixedExpenses.filter((item) => item.categoryId !== categoryId),
       })
       if (res.idbOk || res.localOk) {
         showToast(`Categoría “${category.label}” eliminada`)
@@ -680,6 +682,57 @@ export default function App() {
       })
       if (res.idbOk || res.localOk) {
         showToast(`Cuenta “${account.name}” eliminada`)
+        return true
+      }
+      return false
+    },
+    [commit, showToast],
+  )
+
+  const handleAddFixedExpense = useCallback(
+    async (input: Omit<FixedExpense, 'id'>): Promise<boolean> => {
+      const current = settingsRef.current
+      const expense: FixedExpense = { ...input, id: `fx_${newId()}` }
+      const res = await commit(txsRef.current, {
+        ...current,
+        fixedExpenses: [...current.fixedExpenses, expense],
+      })
+      if (res.idbOk || res.localOk) {
+        showToast('Gasto fijo agregado')
+        return true
+      }
+      return false
+    },
+    [commit, showToast],
+  )
+
+  const handleUpdateFixedExpense = useCallback(
+    async (expense: FixedExpense): Promise<boolean> => {
+      const current = settingsRef.current
+      const res = await commit(txsRef.current, {
+        ...current,
+        fixedExpenses: current.fixedExpenses.map((item) =>
+          item.id === expense.id ? expense : item,
+        ),
+      })
+      if (res.idbOk || res.localOk) {
+        showToast('Gasto fijo actualizado')
+        return true
+      }
+      return false
+    },
+    [commit, showToast],
+  )
+
+  const handleDeleteFixedExpense = useCallback(
+    async (id: string): Promise<boolean> => {
+      const current = settingsRef.current
+      const res = await commit(txsRef.current, {
+        ...current,
+        fixedExpenses: current.fixedExpenses.filter((item) => item.id !== id),
+      })
+      if (res.idbOk || res.localOk) {
+        showToast('Gasto fijo eliminado')
         return true
       }
       return false
@@ -959,6 +1012,9 @@ export default function App() {
               onAddCategory={handleAddCategory}
               onUpdateCategory={handleUpdateCategory}
               onDeleteCategory={handleDeleteCategory}
+              onAddFixedExpense={handleAddFixedExpense}
+              onUpdateFixedExpense={handleUpdateFixedExpense}
+              onDeleteFixedExpense={handleDeleteFixedExpense}
               onExportExcel={() => void handleExportExcel()}
               onExportBackup={() => void handleExportBackup()}
               onImportFile={(file) => void handleImportFile(file)}

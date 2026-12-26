@@ -82,6 +82,7 @@ const SETTINGS: Settings = {
     { id: 'adj_1', accountId: 'cash', amount: 200000, currency: 'COP', date: '2026-12-01', note: 'Saldo inicial', createdAt: '2026-12-01T12:00:00.000Z' },
   ],
   customAccounts: [],
+  fixedExpenses: [],
 }
 
 function deleteDb(): Promise<void> {
@@ -178,6 +179,7 @@ describe('almacenamiento local', () => {
       accountTransfers: [],
       accountAdjustments: [],
       customAccounts: [],
+      fixedExpenses: [],
     })
     expect(loaded.recovered).toBe(false)
   })
@@ -196,6 +198,7 @@ describe('almacenamiento local', () => {
       accountTransfers: [],
       accountAdjustments: [],
       customAccounts: [],
+      fixedExpenses: [],
     })
     await __resetStorageForTests()
     const loaded = await loadSnapshot()

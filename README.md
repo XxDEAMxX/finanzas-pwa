@@ -18,6 +18,7 @@ App web instalable (PWA) para llevar tu contabilidad personal: **gastos, ingreso
 - **Registrar en segundos** tus ingresos (Uber, salario, negocio, ventas, bonos, propinas, préstamos, regalos u otros) y tus gastos personales o del trabajo.
 - **Uber como una categoría más (opcional), pensada para registrar viaje por viaje:** cada ingreso que guardes en la categoría **Uber** cuenta automáticamente como **un viaje**. No tienes que escribir número de viajes ni horas. Ruta calcula ingresos de Uber, gastos de trabajo, **ganancia real** (ingresos de Uber − gastos de trabajo), número de viajes, promedio por viaje y margen real. Si no usas Uber, la app funciona igual de completa.
 - **Separar gastos de trabajo y personales:** gasolina, mantenimiento, peajes, parqueadero, lavado, SOAT/tecnomecánica, celular/datos, repuestos; y alimentación, arriendo/hogar, servicios, transporte, salud, educación, ocio, ropa, familia, deudas.
+- **Presupuesto mensual y gastos fijos:** define tu presupuesto mensual y tus **gastos fijos por categoría** (arriendo, servicios, transporte, etc.) en **Ajustes → Gastos fijos mensuales**. En **Inicio** y **Análisis** ves cuánto llevas pagado de cada gasto fijo, cuánto falta, cuánto has gastado en total y cuánto te queda **libre**.
 - **Gastos del mes por categoría:** en **Inicio** ves el total de gastos del mes repartido entre tus categorías (arriendo, transporte, alimentación, etc.) y se va sumando con cada gasto que registras. En **Análisis** está el detalle completo con dona, porcentajes y todas las categorías.
 - **Análisis:** indicadores del mes, presupuesto mensual, gastos por categoría, composición de ingresos, rendimiento de Uber (si lo usas) con meta opcional, y tendencia de 6 meses.
 - **Movimientos:** filtros por tipo, búsqueda por categoría/nota/monto, edición, eliminación con **Deshacer**, agrupación por día y totales del día.
@@ -40,6 +41,15 @@ App web instalable (PWA) para llevar tu contabilidad personal: **gastos, ingreso
 - **Tasas automáticas:** al abrir la app (y al entrar a Ajustes si pasaron más de 6 horas) Ruta consulta una fuente pública de tasas de cambio y actualiza cuántos pesos vale 1 USD y 1 CAD. La tarjeta del convertidor muestra la fecha de actualización y la fuente; con **Actualizar** puedes consultarla en el momento.
 - **Sin conexión:** si no hay internet o la consulta falla, Ruta **mantiene las últimas tasas guardadas** y lo indica en pantalla. No se pierde nada.
 - **Edición manual:** con **Editar tasas** puedes fijar tú mismo los valores; se guardan como tasas manuales hasta la próxima actualización automática. Las tasas se usan para las equivalencias, los totales por moneda y el Excel.
+
+### Presupuesto y gastos fijos
+
+- **Presupuesto mensual:** en **Ajustes → Tu perfil y metas** define el límite total de gastos del mes.
+- **Gastos fijos mensuales:** en **Ajustes → Gastos fijos mensuales** agrega cada gasto fijo con su categoría y monto mensual (por ejemplo, Arriendo / Hogar $450.000, Servicios $100.000, Transporte $120.000). Puedes editarlos o eliminarlos.
+- **Avance automático:** cada gasto que registres en una categoría con gasto fijo se suma a lo pagado de ese gasto. Ruta muestra el estado **Pagado**, **Parcial** o **Pendiente**, la barra de avance y cuánto falta por pagar.
+- **En Inicio:** la tarjeta **Gastos del mes** muestra cuánto llevas gastado de tu presupuesto, cuánto te queda **libre** y el avance de tus gastos fijos.
+- **En Análisis:** la tarjeta **Presupuesto mensual** muestra el detalle completo: gastos fijos pagados, otros gastos, total gastado, libre, falta por pagar y cada gasto fijo con su progreso.
+- **Moneda:** el presupuesto y los gastos fijos se guardan en COP y se convierten automáticamente a la moneda de visualización (COP, USD o CAD).
 
 ### Cuentas y transferencias
 
@@ -201,7 +211,7 @@ ruta-finanzas/
 npm test
 ```
 
-80 pruebas que cubren fechas, formato COP, cálculos (balance, ganancia real de Uber, promedios, categorías, tendencias), categorías personalizadas, monedas y conversión (COP/USD/CAD), consulta y respaldo de tasas públicas, cuentas fijas y personalizadas, transferencias y ajustes, validación y migración de backups, normalización de temas, almacenamiento con recuperación desde el espejo local y estructura/contenido del Excel.
+85 pruebas que cubren fechas, formato COP, cálculos (balance, ganancia real de Uber, promedios, categorías, tendencias), categorías personalizadas, monedas y conversión (COP/USD/CAD), consulta y respaldo de tasas públicas, cuentas fijas y personalizadas, transferencias y ajustes, presupuesto y gastos fijos, validación y migración de backups, normalización de temas, almacenamiento con recuperación desde el espejo local y estructura/contenido del Excel.
 
 ### End-to-end (Playwright)
 
@@ -238,6 +248,10 @@ node e2e/categories-flow.mjs
 # tasas públicas automáticas y fallback sin conexión, respaldo, Excel y
 # persistencia; sin módulo de Ahorros
 
+# Presupuesto y gastos fijos: configurar presupuesto y gastos fijos por categoría,
+# registrar gastos y ver avance, libre y faltante en Inicio y Análisis
+node e2e/budget-flow.mjs
+
 # Cuentas y transferencias: efectivo y Nu, cuentas personalizadas (crear,
 # usar, editar y eliminar), ajustes de saldo, ingresos/gastos por cuenta,
 # transferencias efectivo ↔ Nu, trazabilidad, respaldo y Excel
@@ -251,7 +265,7 @@ Los scripts guardan capturas y archivos de prueba en `/tmp/ruta-shots`. En una m
 
 - `npm run build`: correcto; PWA con ~2 MB precargados y `sw.js` generado.
 - `npm run build:pages` (base `/finanzas-pwa/`): manifest, `start_url`, `scope`, íconos, splash, service worker y fallback offline verificados en Chromium y WebKit; el flujo completo también pasa sirviendo la app bajo `/finanzas-pwa/`.
-- `npm test`: 80/80 pruebas superadas.
+- `npm test`: 85/85 pruebas superadas.
 - Flujo completo móvil: superado en **Chromium** y en **WebKit** (Safari), incluido modo offline y exportación.
 - Escritorio 1440×1000: sin desbordamiento horizontal; descarga directa de Excel.
 - Simulación iOS Share: Excel y JSON compartidos con nombre y MIME correctos; cancelación manejada.
@@ -259,6 +273,7 @@ Los scripts guardan capturas y archivos de prueba en `/tmp/ruta-shots`. En una m
 - Flujo de temas (Claro, Oscuro, Rosa; persistencia, respaldo/restauración y formulario sin guardar): superado en Chromium y WebKit.
 - Flujo de categorías personalizadas (crear, usar, editar, Excel, eliminar en uso y restaurar respaldo): superado en Chromium y WebKit.
 - Flujo de monedas (finanzas separadas por COP/USD/CAD, convertidor en Ajustes, actualización automática de tasas, respaldo sin conexión, Excel y persistencia; sin módulo de Ahorros): superado en Chromium y WebKit.
+- Flujo de presupuesto y gastos fijos (presupuesto mensual, gastos fijos por categoría, edición/eliminación, avance Pagado/Parcial/Pendiente, libre y faltante en Inicio y Análisis, respaldo y persistencia): superado en Chromium y WebKit.
 - Flujo de cuentas y transferencias (Efectivo, Nu, Nequi, Daviplata, Banco y Otro; crear, usar, editar y eliminar cuentas propias; ajustes de saldo; ingresos/gastos por cuenta; transferencias efectivo ↔ Nu; trazabilidad; dinero total convertido en Inicio; respaldo y Excel): superado en Chromium y WebKit.
 - Lighthouse (versión de producción): **Performance 99, Accessibility 100, Best Practices 100**.
 - Archivo Excel validado con ExcelJS: 7 hojas, valores correctos, filtros, fórmulas de totales, totales separados por moneda, saldos por cuenta y formatos de moneda/porcentaje.

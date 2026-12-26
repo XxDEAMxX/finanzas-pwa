@@ -71,6 +71,7 @@ export function buildSeedBackup() {
       accountTransfers: [],
       accountAdjustments: [],
       customAccounts: [],
+      fixedExpenses: [],
     },
     transactions,
   }

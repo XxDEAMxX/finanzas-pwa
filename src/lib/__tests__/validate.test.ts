@@ -6,6 +6,7 @@ import {
   normalizeAccountAdjustments,
   normalizeAccountTransfers,
   normalizeCustomAccounts,
+  normalizeFixedExpenses,
   normalizeSettings,
   normalizeTransaction,
   normalizeTransactions,
@@ -44,6 +45,7 @@ describe('normalizeSettings', () => {
       accountTransfers: [],
       accountAdjustments: [],
       customAccounts: [],
+      fixedExpenses: [],
     })
   })
 
@@ -132,6 +134,43 @@ describe('monedas y tasas', () => {
     const unknown = normalizeTransaction({ ...baseTx, currency: 'EUR' })
     expect(unknown).toMatchObject({ currency: 'COP' })
     expect(normalizeTransaction({ ...baseTx, currency: 'USD', amount: 0.001 })).toBeNull()
+  })
+})
+
+describe('gastos fijos mensuales', () => {
+  it('normaliza gastos fijos válidos y descarta inválidos o duplicados', () => {
+    const customCategories = [
+      { id: 'custom_mascotas', label: 'Mascotas', type: 'expense' as const, icon: 'paw', color: '#7C3AED' },
+    ]
+    const fixed = normalizeFixedExpenses(
+      [
+        { id: 'fx_1', categoryId: 'arriendo', amount: 450000.4 },
+        { id: 'fx_2', categoryId: 'servicios', amount: '80000' },
+        { id: 'fx_3', categoryId: 'custom_mascotas', amount: 50000 },
+        { id: 'fx_4', categoryId: 'arriendo', amount: 100000 },
+        { id: 'fx_5', categoryId: 'salario', amount: 100000 },
+        { id: 'fx_6', categoryId: 'transporte', amount: 0 },
+        { id: 'mal', categoryId: 'transporte', amount: 100000 },
+        { categoryId: 'transporte', amount: 120000 },
+      ],
+      customCategories,
+    )
+    expect(fixed).toHaveLength(4)
+    expect(fixed[0]).toEqual({ id: 'fx_1', categoryId: 'arriendo', amount: 450000 })
+    expect(fixed[1]).toEqual({ id: 'fx_2', categoryId: 'servicios', amount: 80000 })
+    expect(fixed[2]).toEqual({ id: 'fx_3', categoryId: 'custom_mascotas', amount: 50000 })
+    expect(fixed[3]).toMatchObject({ categoryId: 'transporte', amount: 120000 })
+    expect(fixed[3].id).toMatch(/^fx_/)
+  })
+
+  it('normaliza los gastos fijos dentro de Settings', () => {
+    const settings = normalizeSettings({
+      fixedExpenses: [
+        { id: 'fx_1', categoryId: 'arriendo', amount: 450000 },
+        { id: 'fx_2', categoryId: 'no_existe', amount: 1000 },
+      ],
+    })
+    expect(settings.fixedExpenses).toEqual([{ id: 'fx_1', categoryId: 'arriendo', amount: 450000 }])
   })
 })
 
@@ -341,6 +380,9 @@ describe('copias de seguridad', () => {
       { id: 'adj_1', accountId: 'cash' as const, amount: 200000, currency: 'COP' as const, date: '2026-12-01', note: 'Saldo inicial', createdAt: '2026-12-01T12:00:00.000Z' },
     ],
     customAccounts: [],
+    fixedExpenses: [
+      { id: 'fx_1', categoryId: 'arriendo', amount: 450000 },
+    ],
   }
 
   it('crea y lee una copia válida', () => {

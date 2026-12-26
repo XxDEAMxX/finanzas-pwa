@@ -38,6 +38,8 @@ import {
   transactionsForView,
 } from '../lib/currencies'
 import { formatNumber, formatPercent, percentChange } from '../lib/format'
+import { computeBudgetSummary } from '../lib/budget'
+import { hexToRgba } from '../lib/color'
 import { DonutChart } from '../components/DonutChart'
 import { MonthToolbar } from '../components/MonthNav'
 import { TrendChart, TrendLegend } from '../components/TrendChart'
@@ -151,12 +153,9 @@ export function Insights({
   const otherIncomePct = summary.income > 0 ? (summary.otherIncome / summary.income) * 100 : 0
   const monthHasData = monthTx.length > 0
   // Presupuesto y meta se guardan en COP y se convierten a la moneda de vista.
-  const budget =
-    settings.monthlyBudget && settings.monthlyBudget > 0
-      ? convertCurrency(settings.monthlyBudget, 'COP', currency, rates)
-      : null
-  const budgetPct = budget && budget > 0 ? (summary.expenses / budget) * 100 : 0
-  const budgetRemaining = budget ? budget - summary.expenses : 0
+  const budgetSummary = computeBudgetSummary(settings, monthTx, currency, summary.income)
+  const hasBudget = budgetSummary.budget !== null && budgetSummary.budget > 0
+  const hasFixed = budgetSummary.fixed.length > 0
   const uberGoal =
     settings.uberGoal && settings.uberGoal > 0
       ? convertCurrency(settings.uberGoal, 'COP', currency, rates)
@@ -179,7 +178,7 @@ export function Insights({
   ) : null
 
   const budgetCard =
-    budget && budget > 0 && monthHasData ? (
+    monthHasData && (hasBudget || hasFixed) ? (
       <section className="card insights-budget" aria-labelledby="ins-budget-title">
         <div className="insights-budget-head">
           <h2 id="ins-budget-title" className="card-title">
@@ -188,67 +187,197 @@ export function Insights({
             </span>
             Presupuesto mensual
           </h2>
-          <span
-            className={`status-pill ${
-              budgetPct > 100 ? 'is-danger' : budgetPct >= 80 ? 'is-warn' : 'is-ok'
-            }`}
-          >
-            {formatPercent(budgetPct, 0)}
-          </span>
-        </div>
-        <div className="insights-budget-body">
-          <div className="budget-numbers">
-            <strong>{formatCurrency(summary.expenses, currency)}</strong>
-            <span>de {formatCurrency(budget, currency)}</span>
-          </div>
-          <div
-            className="progress progress-lg"
-            role="progressbar"
-            aria-label="Avance del presupuesto mensual de gastos"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(Math.min(100, Math.max(0, budgetPct)))}
-          >
-            <span
-              className={
-                budgetPct > 100 ? 'fill-danger' : budgetPct >= 80 ? 'fill-warn' : 'fill-dark'
-              }
-              style={{ width: `${Math.min(100, Math.max(0, budgetPct))}%` }}
-            />
-          </div>
-          <p className="budget-note">
-            {budgetRemaining >= 0 ? (
-              <>
-                Quedan <strong>{formatCurrency(budgetRemaining, currency)}</strong>
-              </>
-            ) : (
-              <>
-                Excedido por <strong>{formatCurrency(-budgetRemaining, currency)}</strong>
-              </>
-            )}
-          </p>
-        </div>
-      </section>
-    ) : (
-      !budget && monthHasData ? (
-        <section className="card insights-budget insights-budget-empty" aria-labelledby="ins-budget-empty-title">
-          <div className="insights-budget-head">
-            <h2 id="ins-budget-empty-title" className="card-title">
-              <span className="title-icon">
-                <Target size={17} aria-hidden="true" />
+          <div className="insights-budget-actions">
+            {hasBudget ? (
+              <span
+                className={`status-pill ${
+                  budgetSummary.budgetPct > 100
+                    ? 'is-danger'
+                    : budgetSummary.budgetPct >= 80
+                      ? 'is-warn'
+                      : 'is-ok'
+                }`}
+              >
+                {formatPercent(budgetSummary.budgetPct, 0)}
               </span>
-              Presupuesto mensual
-            </h2>
-          </div>
-          <div className="insights-budget-body">
-            <p className="budget-note">Sin presupuesto definido.</p>
-            <button type="button" className="btn btn-soft btn-sm" onClick={onOpenSettings}>
-              Definir presupuesto
+            ) : null}
+            <button type="button" className="text-btn" onClick={onOpenSettings}>
+              Configurar
             </button>
           </div>
-        </section>
-      ) : null
-    )
+        </div>
+
+        <div className="insights-budget-body">
+          {hasBudget ? (
+            <>
+              <div className="budget-numbers">
+                <strong>{formatCurrency(budgetSummary.spent, currency)}</strong>
+                <span>de {formatCurrency(budgetSummary.budget ?? 0, currency)}</span>
+              </div>
+              <div
+                className="progress progress-lg"
+                role="progressbar"
+                aria-label="Avance del presupuesto mensual de gastos"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(
+                  Math.min(100, Math.max(0, budgetSummary.budgetPct)),
+                )}
+              >
+                <span
+                  className={
+                    budgetSummary.budgetPct > 100
+                      ? 'fill-danger'
+                      : budgetSummary.budgetPct >= 80
+                        ? 'fill-warn'
+                        : 'fill-dark'
+                  }
+                  style={{ width: `${Math.min(100, Math.max(0, budgetSummary.budgetPct))}%` }}
+                />
+              </div>
+              <div className="budget-free-row">
+                <span>{budgetSummary.free >= 0 ? 'Libre' : 'Excedido'}</span>
+                <strong className={budgetSummary.free < 0 ? 'is-negative' : ''}>
+                  {formatCurrency(Math.abs(budgetSummary.free), currency)}
+                </strong>
+              </div>
+            </>
+          ) : (
+            <div className="budget-no-limit">
+              <span>Sin presupuesto definido.</span>
+              <button type="button" className="btn btn-soft btn-sm" onClick={onOpenSettings}>
+                Definir presupuesto
+              </button>
+            </div>
+          )}
+
+          {hasFixed ? (
+            <div className="budget-fixed">
+              <div className="budget-fixed-head">
+                <span>Gastos fijos</span>
+                <strong>
+                  {formatCurrency(budgetSummary.fixedPaid, currency)} de{' '}
+                  {formatCurrency(budgetSummary.fixedPlanned, currency)}
+                </strong>
+              </div>
+              <div
+                className="progress"
+                role="progressbar"
+                aria-label="Avance de los gastos fijos del mes"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(Math.min(100, Math.max(0, budgetSummary.fixedPct)))}
+              >
+                <span
+                  className={budgetSummary.fixedPct >= 100 ? 'fill-success' : 'fill-lime'}
+                  style={{ width: `${Math.min(100, Math.max(0, budgetSummary.fixedPct))}%` }}
+                />
+              </div>
+              <ul className="fixed-progress-list">
+                {budgetSummary.fixed.map((item) => {
+                  const Icon = item.icon
+                  return (
+                    <li key={item.id} className="fixed-progress-item">
+                      <span
+                        className="fixed-progress-icon"
+                        style={{
+                          backgroundColor: hexToRgba(item.color, 0.14),
+                          color: item.color,
+                        }}
+                        aria-hidden="true"
+                      >
+                        <Icon size={15} strokeWidth={2.2} />
+                      </span>
+                      <div className="fixed-progress-main">
+                        <div className="fixed-progress-top">
+                          <strong>{item.label}</strong>
+                          <span className={`fixed-status is-${item.status}`}>
+                            {item.status === 'paid'
+                              ? 'Pagado'
+                              : item.status === 'partial'
+                                ? 'Parcial'
+                                : 'Pendiente'}
+                          </span>
+                        </div>
+                        <div className="progress fixed-progress-bar">
+                          <span
+                            className={item.status === 'paid' ? 'fill-success' : 'fill-lime'}
+                            style={{ width: `${Math.min(100, Math.max(0, item.pct))}%` }}
+                          />
+                        </div>
+                        <div className="fixed-progress-amounts">
+                          <span>
+                            {formatCurrency(item.paid, currency)} de{' '}
+                            {formatCurrency(item.planned, currency)}
+                          </span>
+                          <strong>
+                            {item.remaining > 0
+                              ? `Faltan ${formatCurrency(item.remaining, currency)}`
+                              : 'Completo'}
+                          </strong>
+                        </div>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+              <div className="budget-fixed-foot">
+                <span>Falta por pagar</span>
+                <strong>{formatCurrency(budgetSummary.fixedRemaining, currency)}</strong>
+              </div>
+            </div>
+          ) : (
+            <div className="budget-fixed-empty">
+              <span>Sin gastos fijos.</span>
+              <button type="button" className="btn btn-soft btn-sm" onClick={onOpenSettings}>
+                Agregar gasto fijo
+              </button>
+            </div>
+          )}
+
+          <div className="budget-breakdown">
+            <div>
+              <span>Gastos fijos pagados</span>
+              <strong>{formatCurrency(budgetSummary.fixedPaid, currency)}</strong>
+            </div>
+            <div>
+              <span>Otros gastos</span>
+              <strong>{formatCurrency(budgetSummary.otherExpenses, currency)}</strong>
+            </div>
+            <div>
+              <span>Total gastado</span>
+              <strong>{formatCurrency(budgetSummary.spent, currency)}</strong>
+            </div>
+            <div>
+              <span>{budgetSummary.freeLabel}</span>
+              <strong className={budgetSummary.free < 0 ? 'is-negative' : ''}>
+                {formatCurrency(budgetSummary.free, currency)}
+              </strong>
+            </div>
+          </div>
+        </div>
+      </section>
+    ) : monthHasData ? (
+      <section
+        className="card insights-budget insights-budget-empty"
+        aria-labelledby="ins-budget-empty-title"
+      >
+        <div className="insights-budget-head">
+          <h2 id="ins-budget-empty-title" className="card-title">
+            <span className="title-icon">
+              <Target size={17} aria-hidden="true" />
+            </span>
+            Presupuesto mensual
+          </h2>
+        </div>
+        <div className="insights-budget-body">
+          <p className="budget-note">Sin presupuesto definido.</p>
+          <button type="button" className="btn btn-soft btn-sm" onClick={onOpenSettings}>
+            Definir presupuesto
+          </button>
+        </div>
+      </section>
+    ) : null
 
   return (
     <div className="screen">

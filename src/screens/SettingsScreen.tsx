@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   BadgeCheck,
+  CalendarDays,
   Check,
   Download,
   FileDown,
@@ -21,6 +22,7 @@ import {
 import type {
   CustomCategory,
   ExchangeRates,
+  FixedExpense,
   Settings,
   StorageInfo,
   ThemeName,
@@ -29,10 +31,12 @@ import type {
 } from '../types'
 import { isStandalone } from '../lib/delivery'
 import { formatNumber, normalizeText, pluralize } from '../lib/format'
-import { CATEGORIES, getCustomIcon } from '../lib/categories'
+import { CATEGORIES, getAllCategories, getCustomIcon } from '../lib/categories'
+import { formatCurrency } from '../lib/currencies'
 import { hexToRgba } from '../lib/color'
 import { CategorySheet } from '../components/CategorySheet'
 import { ConverterCard } from '../components/ConverterCard'
+import { FixedExpenseSheet } from '../components/FixedExpenseSheet'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { AmountInput } from '../components/AmountInput'
 
@@ -50,6 +54,9 @@ interface SettingsScreenProps {
   onAddCategory: (category: Omit<CustomCategory, 'id'>) => Promise<boolean>
   onUpdateCategory: (category: CustomCategory) => Promise<boolean>
   onDeleteCategory: (categoryId: string) => Promise<boolean>
+  onAddFixedExpense: (expense: Omit<FixedExpense, 'id'>) => Promise<boolean>
+  onUpdateFixedExpense: (expense: FixedExpense) => Promise<boolean>
+  onDeleteFixedExpense: (id: string) => Promise<boolean>
   onExportExcel: () => void
   onExportBackup: () => void
   onImportFile: (file: File) => void
@@ -78,6 +85,9 @@ export function SettingsScreen({
   onAddCategory,
   onUpdateCategory,
   onDeleteCategory,
+  onAddFixedExpense,
+  onUpdateFixedExpense,
+  onDeleteFixedExpense,
   onExportExcel,
   onExportBackup,
   onImportFile,
@@ -99,6 +109,11 @@ export function SettingsScreen({
   } | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<CustomCategory | null>(null)
   const [deletingCategory, setDeletingCategory] = useState(false)
+  const [fixedExpenseSheet, setFixedExpenseSheet] = useState<{
+    initial?: FixedExpense
+    categories: ReturnType<typeof getAllCategories>
+    key: number
+  } | null>(null)
   const sheetSeq = useRef(0)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -122,6 +137,7 @@ export function SettingsScreen({
     accountTransfers: settings.accountTransfers,
     accountAdjustments: settings.accountAdjustments,
     customAccounts: settings.customAccounts,
+    fixedExpenses: settings.fixedExpenses,
   }
   const dirty =
     normalized.userName !== settings.userName ||
@@ -146,6 +162,50 @@ export function SettingsScreen({
   const openCategorySheet = (type: TxType, initial?: CustomCategory) => {
     sheetSeq.current += 1
     setCategorySheet({ type, initial, key: sheetSeq.current })
+  }
+
+  const expenseCategories = getAllCategories(settings.customCategories).filter(
+    (category) => category.type === 'expense',
+  )
+  const fixedExpenses = settings.fixedExpenses ?? []
+  const fixedCategoryIds = new Set(fixedExpenses.map((item) => item.categoryId))
+  const fixedRows = fixedExpenses
+    .map((item) => ({
+      ...item,
+      category: expenseCategories.find((category) => category.id === item.categoryId),
+    }))
+    .filter((item): item is typeof item & { category: NonNullable<typeof item.category> } =>
+      Boolean(item.category),
+    )
+  const availableFixedCategories = expenseCategories.filter(
+    (category) => !fixedCategoryIds.has(category.id),
+  )
+
+  const openFixedExpenseSheet = (initial?: FixedExpense) => {
+    const categories = initial
+      ? expenseCategories.filter(
+          (category) =>
+            category.id === initial.categoryId || !fixedCategoryIds.has(category.id),
+        )
+      : availableFixedCategories
+    if (categories.length === 0) return
+    sheetSeq.current += 1
+    setFixedExpenseSheet({ initial, categories, key: sheetSeq.current })
+  }
+
+  const handleFixedExpenseSubmit = async (
+    data: Omit<FixedExpense, 'id'>,
+    id?: string,
+  ): Promise<string | null> => {
+    if (fixedExpenses.some((item) => item.id !== id && item.categoryId === data.categoryId)) {
+      return 'Ya tienes un gasto fijo en esa categoría.'
+    }
+    if (id) {
+      const ok = await onUpdateFixedExpense({ ...data, id })
+      return ok ? null : 'No se pudo guardar el gasto fijo. Intenta de nuevo.'
+    }
+    const ok = await onAddFixedExpense(data)
+    return ok ? null : 'No se pudo agregar el gasto fijo. Intenta de nuevo.'
   }
 
   const handleCategorySubmit = async (
@@ -305,6 +365,85 @@ export function SettingsScreen({
             </button>
           </div>
         </form>
+
+        {/* Gastos fijos mensuales */}
+        <section className="card settings-card fixed-expenses-card" aria-labelledby="fixed-expenses-title">
+          <div className="card-head">
+            <div>
+              <h2 id="fixed-expenses-title" className="card-title">
+                <span className="title-icon">
+                  <CalendarDays size={17} aria-hidden="true" />
+                </span>
+                Gastos fijos mensuales
+              </h2>
+            </div>
+            <button
+              type="button"
+              className="btn btn-soft btn-sm"
+              onClick={() => openFixedExpenseSheet()}
+              disabled={availableFixedCategories.length === 0}
+            >
+              <Plus size={15} aria-hidden="true" />
+              Agregar
+            </button>
+          </div>
+
+          {fixedRows.length === 0 ? (
+            <p className="fixed-expenses-empty">Sin gastos fijos.</p>
+          ) : (
+            <ul className="fixed-expense-list">
+              {fixedRows.map((row) => {
+                const Icon = row.category.icon
+                return (
+                  <li key={row.id} className="fixed-expense-row">
+                    <span
+                      className="fixed-expense-icon"
+                      style={{
+                        backgroundColor: hexToRgba(row.category.color, 0.14),
+                        color: row.category.color,
+                      }}
+                      aria-hidden="true"
+                    >
+                      <Icon size={16} strokeWidth={2.2} />
+                    </span>
+                    <span className="fixed-expense-name">{row.category.label}</span>
+                    <strong className="fixed-expense-amount">
+                      {formatCurrency(row.amount, 'COP')}
+                    </strong>
+                    <button
+                      type="button"
+                      className="mini-icon-btn"
+                      onClick={() => openFixedExpenseSheet(row)}
+                      aria-label={`Editar gasto fijo ${row.category.label}`}
+                    >
+                      <Pencil size={15} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="mini-icon-btn is-danger"
+                      onClick={() => void onDeleteFixedExpense(row.id)}
+                      aria-label={`Eliminar gasto fijo ${row.category.label}`}
+                    >
+                      <Trash2 size={15} aria-hidden="true" />
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+
+          {fixedRows.length > 0 ? (
+            <div className="fixed-expense-total">
+              <span>Total fijo mensual</span>
+              <strong>
+                {formatCurrency(
+                  fixedRows.reduce((sum, row) => sum + row.amount, 0),
+                  'COP',
+                )}
+              </strong>
+            </div>
+          ) : null}
+        </section>
 
         {/* Categorías personalizadas */}
         <section className="card settings-card category-manager" aria-labelledby="categories-title">
@@ -619,9 +758,19 @@ export function SettingsScreen({
         </section>
 
         <footer className="settings-footer">
-          <span>Ruta 1.12.0</span>
+          <span>Ruta 1.13.0</span>
         </footer>
       </div>
+
+      {fixedExpenseSheet ? (
+        <FixedExpenseSheet
+          key={fixedExpenseSheet.key}
+          categories={fixedExpenseSheet.categories}
+          initial={fixedExpenseSheet.initial}
+          onSubmit={handleFixedExpenseSubmit}
+          onClose={() => setFixedExpenseSheet(null)}
+        />
+      ) : null}
 
       {categorySheet ? (
         <CategorySheet

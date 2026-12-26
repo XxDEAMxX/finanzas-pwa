@@ -15,6 +15,7 @@ const SETTINGS: Settings = {
   accountTransfers: [],
   accountAdjustments: [],
   customAccounts: [],
+  fixedExpenses: [],
 }
 
 const TXS: Transaction[] = [

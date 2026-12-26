@@ -16,6 +16,8 @@ import {
 import { monthLabel, monthLabelCapitalized } from '../lib/dates'
 import { conversionNote, formatCurrency, transactionsForView } from '../lib/currencies'
 import { accountBalances, accountTotals } from '../lib/accounts'
+import { computeBudgetSummary } from '../lib/budget'
+import { hexToRgba } from '../lib/color'
 import { formatPercent, pluralize } from '../lib/format'
 import { MonthToolbar } from '../components/MonthNav'
 import { TxRow } from '../components/TxRow'
@@ -81,6 +83,14 @@ export function Dashboard({
   )
   const recent = sortTransactionsDesc(monthTx).slice(0, 6)
   const expenseTotals = categoryTotals(monthTx, 'expense', settings.customCategories)
+  const budgetSummary = computeBudgetSummary(
+    settings,
+    monthTx,
+    displayCurrency,
+    summary.income,
+  )
+  const hasBudget = budgetSummary.budget !== null && budgetSummary.budget > 0
+  const hasFixed = budgetSummary.fixed.length > 0
   const balanceClass =
     summary.balance > 0 ? 'is-positive' : summary.balance < 0 ? 'is-negative' : ''
 
@@ -273,31 +283,133 @@ export function Dashboard({
                   <ArrowRight size={14} aria-hidden="true" />
                 </button>
               </div>
-              {expenseTotals.length === 0 ? (
+
+              {hasBudget ? (
+                <div className="home-budget">
+                  <div className="home-budget-row">
+                    <span>
+                      Gastado{' '}
+                      <strong>{formatCurrency(budgetSummary.spent, displayCurrency)}</strong> de{' '}
+                      {formatCurrency(budgetSummary.budget ?? 0, displayCurrency)}
+                    </span>
+                    <strong className={budgetSummary.free < 0 ? 'is-negative' : ''}>
+                      {budgetSummary.free >= 0 ? 'Libre ' : 'Excedido '}
+                      {formatCurrency(Math.abs(budgetSummary.free), displayCurrency)}
+                    </strong>
+                  </div>
+                  <div
+                    className="progress"
+                    role="progressbar"
+                    aria-label="Avance del presupuesto mensual"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(
+                      Math.min(100, Math.max(0, budgetSummary.budgetPct)),
+                    )}
+                  >
+                    <span
+                      className={
+                        budgetSummary.budgetPct > 100
+                          ? 'fill-danger'
+                          : budgetSummary.budgetPct >= 80
+                            ? 'fill-warn'
+                            : 'fill-dark'
+                      }
+                      style={{
+                        width: `${Math.min(100, Math.max(0, budgetSummary.budgetPct))}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              ) : null}
+
+              {hasFixed ? (
+                <div className="home-fixed">
+                  <div className="home-fixed-head">
+                    <span>Gastos fijos</span>
+                    <strong>
+                      {formatCurrency(budgetSummary.fixedPaid, displayCurrency)} de{' '}
+                      {formatCurrency(budgetSummary.fixedPlanned, displayCurrency)}
+                    </strong>
+                  </div>
+                  <div
+                    className="progress"
+                    role="progressbar"
+                    aria-label="Avance de los gastos fijos del mes"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(
+                      Math.min(100, Math.max(0, budgetSummary.fixedPct)),
+                    )}
+                  >
+                    <span
+                      className={budgetSummary.fixedPct >= 100 ? 'fill-success' : 'fill-lime'}
+                      style={{
+                        width: `${Math.min(100, Math.max(0, budgetSummary.fixedPct))}%`,
+                      }}
+                    />
+                  </div>
+                  <ul className="home-fixed-list">
+                    {budgetSummary.fixed.slice(0, 4).map((item) => {
+                      const Icon = item.icon
+                      return (
+                        <li key={item.id} className="home-fixed-item">
+                          <span
+                            className="home-fixed-icon"
+                            style={{
+                              backgroundColor: hexToRgba(item.color, 0.14),
+                              color: item.color,
+                            }}
+                            aria-hidden="true"
+                          >
+                            <Icon size={14} strokeWidth={2.2} />
+                          </span>
+                          <span className="home-fixed-name">{item.label}</span>
+                          <span className={`home-fixed-status is-${item.status}`}>
+                            {item.status === 'paid'
+                              ? 'Pagado'
+                              : item.status === 'partial'
+                                ? 'Parcial'
+                                : 'Pendiente'}
+                          </span>
+                          <strong className="home-fixed-amount">
+                            {formatCurrency(item.paid, displayCurrency)} /{' '}
+                            {formatCurrency(item.planned, displayCurrency)}
+                          </strong>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                  {budgetSummary.fixed.length > 4 ? (
+                    <p className="home-fixed-more">
+                      +{budgetSummary.fixed.length - 4} más en Análisis
+                    </p>
+                  ) : null}
+                </div>
+              ) : expenseTotals.length === 0 ? (
                 <p className="home-expenses-empty">Sin gastos este mes.</p>
               ) : (
-                <>
-                  <ul className="cat-list">
-                    {expenseTotals.slice(0, 4).map((item) => (
-                      <li key={item.category.id} className="cat-item">
-                        <span
-                          className="cat-dot"
-                          style={{ backgroundColor: item.category.color }}
-                          aria-hidden="true"
-                        />
-                        <span className="cat-name">{item.category.label}</span>
-                        <span className="cat-amount">
-                          {formatCurrency(item.total, displayCurrency)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="cats-foot">
-                    <span>Total gastos</span>
-                    <strong>{formatCurrency(summary.expenses, displayCurrency)}</strong>
-                  </div>
-                </>
+                <ul className="cat-list">
+                  {expenseTotals.slice(0, 4).map((item) => (
+                    <li key={item.category.id} className="cat-item">
+                      <span
+                        className="cat-dot"
+                        style={{ backgroundColor: item.category.color }}
+                        aria-hidden="true"
+                      />
+                      <span className="cat-name">{item.category.label}</span>
+                      <span className="cat-amount">
+                        {formatCurrency(item.total, displayCurrency)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               )}
+
+              <div className="cats-foot">
+                <span>Total gastos</span>
+                <strong>{formatCurrency(summary.expenses, displayCurrency)}</strong>
+              </div>
             </section>
 
             <section className="card recent-card area-recent" aria-labelledby="recent-title">

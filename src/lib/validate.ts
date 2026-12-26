@@ -7,6 +7,7 @@ import type {
   CustomCategory,
   ExchangeRates,
   ExpenseScope,
+  FixedExpense,
   IncomeSource,
   PaymentMethod,
   Settings,
@@ -49,6 +50,7 @@ export const DEFAULT_SETTINGS: Settings = {
   accountTransfers: [],
   accountAdjustments: [],
   customAccounts: [],
+  fixedExpenses: [],
 }
 
 export const MAX_CUSTOM_CATEGORIES = 80
@@ -141,6 +143,39 @@ export function normalizeCustomAccounts(raw: unknown): CustomAccount[] {
     names.add(nameKey)
     result.push({ id, name, kind, icon, color })
     if (result.length >= MAX_CUSTOM_ACCOUNTS) break
+  }
+  return result
+}
+
+export const MAX_FIXED_EXPENSES = 30
+
+/** Normaliza los gastos fijos mensuales (categoría de gasto + monto en COP). */
+export function normalizeFixedExpenses(
+  raw: unknown,
+  customCategories: CustomCategory[] = [],
+): FixedExpense[] {
+  if (!Array.isArray(raw)) return []
+  const result: FixedExpense[] = []
+  const ids = new Set<string>()
+  const categories = new Set<string>()
+  const validCategory = (id: string): boolean =>
+    CATEGORIES.some((c) => c.id === id && c.type === 'expense') ||
+    customCategories.some((c) => c.id === id && c.type === 'expense')
+  for (const item of raw) {
+    if (!isRecord(item)) continue
+    const categoryId = typeof item.categoryId === 'string' ? item.categoryId.trim() : ''
+    if (!validCategory(categoryId) || categories.has(categoryId)) continue
+    const amountRaw = typeof item.amount === 'string' ? Number(item.amount) : item.amount
+    if (typeof amountRaw !== 'number' || !Number.isFinite(amountRaw)) continue
+    const amount = Math.round(amountRaw)
+    if (amount <= 0 || amount > 9_999_999_999) continue
+    let id = typeof item.id === 'string' ? item.id.trim().slice(0, 80) : ''
+    if (!id) id = `fx_${newId()}`
+    else if (ids.has(id) || !id.startsWith('fx_')) continue
+    ids.add(id)
+    categories.add(categoryId)
+    result.push({ id, categoryId, amount })
+    if (result.length >= MAX_FIXED_EXPENSES) break
   }
   return result
 }
@@ -253,6 +288,7 @@ export function normalizeSettings(raw: unknown): Settings {
   const customAccounts = normalizeCustomAccounts(raw.customAccounts)
   const accountTransfers = normalizeAccountTransfers(raw.accountTransfers, customAccounts)
   const accountAdjustments = normalizeAccountAdjustments(raw.accountAdjustments, customAccounts)
+  const fixedExpenses = normalizeFixedExpenses(raw.fixedExpenses, customCategories)
   return {
     userName,
     monthlyBudget,
@@ -265,6 +301,7 @@ export function normalizeSettings(raw: unknown): Settings {
     accountTransfers,
     accountAdjustments,
     customAccounts,
+    fixedExpenses,
   }
 }
 

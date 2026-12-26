@@ -86,6 +86,14 @@ export interface AccountAdjustment {
   createdAt: string
 }
 
+export interface FixedExpense {
+  id: string
+  /** Categoría de gasto (por defecto o personalizada). */
+  categoryId: string
+  /** Monto mensual planificado en pesos colombianos (COP). */
+  amount: number
+}
+
 export interface Settings {
   userName: string
   /** Presupuesto mensual de gastos totales. null = sin presupuesto. */
@@ -108,6 +116,8 @@ export interface Settings {
   accountAdjustments: AccountAdjustment[]
   /** Cuentas creadas por el usuario (plataformas o billeteras propias). */
   customAccounts: CustomAccount[]
+  /** Gastos fijos mensuales planificados por categoría (montos en COP). */
+  fixedExpenses: FixedExpense[]
 }
 
 export interface BackupFile {
