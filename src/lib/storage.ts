@@ -91,6 +91,7 @@ function readBackup(): { transactions: Transaction[]; settings: Settings } | nul
     const { transactions } = normalizeTransactions(
       parsed.transactions,
       settings.customCategories,
+      settings.customAccounts,
     )
     return { transactions, settings }
   } catch {
@@ -147,7 +148,7 @@ export async function loadSnapshot(): Promise<LoadResult> {
   try {
     const db = await getDB()
     const raw = (await db.getAll(STORE)) as unknown[]
-    idbTxs = normalizeTransactions(raw, settings.customCategories).transactions
+    idbTxs = normalizeTransactions(raw, settings.customCategories, settings.customAccounts).transactions
     idbOk = true
   } catch (error) {
     console.warn('IndexedDB no disponible; se usará la copia local.', error)

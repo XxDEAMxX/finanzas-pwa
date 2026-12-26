@@ -12,7 +12,7 @@ App web instalable (PWA) para llevar tu contabilidad personal: **gastos, ingreso
 - **Tres temas:** **Claro**, **Oscuro** y **Rosa**. Se cambian al instante desde **Ajustes → Apariencia**, se guardan en el dispositivo y se incluyen en las copias de seguridad.
 - **Categorías personalizadas:** las categorías por defecto se conservan y puedes crear las tuyas propias (nombre, tipo gasto/ingreso, ícono y color), editarlas o eliminarlas desde **Ajustes → Categorías**. Se guardan con tus datos y se incluyen en las copias de seguridad.
 - **Tres monedas (COP, USD y CAD):** registra cada movimiento en su moneda y consulta tus finanzas por separado en Inicio, Movimientos y Análisis con el selector de moneda. Los montos en dólares admiten centavos.
-- **Cuentas y plataformas:** lleva cuánto dinero tienes en **Efectivo** (físico) y en tus cuentas (**Nu**, Nequi, Daviplata, Banco y Otro). Cada ingreso o gasto se asigna a la cuenta según su método de pago, y puedes **mover dinero entre cuentas** (por ejemplo, de efectivo a Nu o viceversa) con trazabilidad de todos los movimientos.
+- **Cuentas y plataformas:** lleva cuánto dinero tienes en **Efectivo** (físico) y en tus cuentas (**Nu**, Nequi, Daviplata, Banco y Otro), y **crea tus propias cuentas** (Bancolombia, PayPal, Zelle, etc.) con nombre, tipo, ícono y color. Cada ingreso o gasto se asigna a la cuenta donde recibiste o pagaste, y puedes **mover dinero entre cuentas** (por ejemplo, de efectivo a Nu o viceversa) con trazabilidad de todos los movimientos.
 - **Dinero total en la divisa que elijas:** en **Inicio** y en **Cuentas** ves una tarjeta **Dinero total** que suma todo tu dinero en COP, USD y CAD y lo convierte automáticamente a la moneda que selecciones en **Ver en** (COP, USD o CAD).
 - **Convertidor de monedas en Ajustes:** calcula equivalencias entre COP, USD y CAD con tasas de cambio que se **actualizan automáticamente desde una fuente pública** cuando hay conexión. Si no hay conexión, se usan las últimas tasas guardadas. También puedes editarlas manualmente.
 - **Registrar en segundos** tus ingresos (Uber, salario, negocio, ventas, bonos, propinas, préstamos, regalos u otros) y tus gastos personales o del trabajo.
@@ -42,8 +42,9 @@ App web instalable (PWA) para llevar tu contabilidad personal: **gastos, ingreso
 
 ### Cuentas y transferencias
 
-- **Cuentas fijas:** **Efectivo** (dinero en físico), **Nu**, **Nequi**, **Daviplata**, **Banco** y **Otro**. No hay que crear cuentas ni bolsillos.
-- **Método de pago = cuenta:** en el formulario de ingreso o gasto elige **Efectivo, Nu, Nequi, Daviplata, Transferencia, Tarjeta u Otro**. Ruta asigna el movimiento a la cuenta correspondiente y actualiza su saldo automáticamente. **Nu** ya está disponible como opción para recibir dinero o pagar.
+- **Cuentas fijas:** **Efectivo** (dinero en físico), **Nu**, **Nequi**, **Daviplata**, **Banco** y **Otro**.
+- **Crea tus propias cuentas:** en **Cuentas → Nueva cuenta** escribe el nombre (máximo 32 caracteres), elige si es **Cuenta** (plataforma, banco o billetera) o **Efectivo**, y selecciona ícono y color. Aparecen de inmediato en el formulario de movimientos, en las transferencias y en la trazabilidad. Puedes editarlas o eliminarlas; si eliminas una cuenta en uso, sus movimientos, transferencias y ajustes se mueven a **“Otro”**.
+- **Cuenta = método de pago:** en el formulario de ingreso o gasto elige la cuenta donde recibiste o pagaste: **Efectivo, Nu, Nequi, Daviplata, Banco, Otro** o cualquiera de tus cuentas propias. Ruta asigna el movimiento a esa cuenta y actualiza su saldo automáticamente.
 - **Saldos reales:** en **Cuentas** ves el **dinero total**, cuánto tienes **en físico** y cuánto **en cuentas**, con totales por divisa (COP, USD y CAD) y convertidos a la moneda que elijas. En **Inicio** también aparece la tarjeta **Dinero total** con todo tu dinero convertido a la moneda seleccionada en **Ver en**.
 - **Ajustar saldo:** si el saldo de una cuenta no coincide con la realidad, toca **Ajustar saldo**, escribe el saldo real y Ruta registra la diferencia como un ajuste en la trazabilidad.
 - **Transferir dinero:** toca **Transferir** en una cuenta, elige desde/hacia (por ejemplo, Efectivo → Nu), la moneda, el monto, la fecha y una nota. Las transferencias **no son ingresos ni gastos**: solo mueven dinero entre cuentas y no cambian el total general.
@@ -199,7 +200,7 @@ ruta-finanzas/
 npm test
 ```
 
-76 pruebas que cubren fechas, formato COP, cálculos (balance, ganancia real de Uber, promedios, categorías, tendencias), categorías personalizadas, monedas y conversión (COP/USD/CAD), consulta y respaldo de tasas públicas, cuentas, transferencias y ajustes, validación y migración de backups, normalización de temas, almacenamiento con recuperación desde el espejo local y estructura/contenido del Excel.
+80 pruebas que cubren fechas, formato COP, cálculos (balance, ganancia real de Uber, promedios, categorías, tendencias), categorías personalizadas, monedas y conversión (COP/USD/CAD), consulta y respaldo de tasas públicas, cuentas fijas y personalizadas, transferencias y ajustes, validación y migración de backups, normalización de temas, almacenamiento con recuperación desde el espejo local y estructura/contenido del Excel.
 
 ### End-to-end (Playwright)
 
@@ -236,8 +237,9 @@ node e2e/categories-flow.mjs
 # tasas públicas automáticas y fallback sin conexión, respaldo, Excel y
 # persistencia; sin módulo de Ahorros
 
-# Cuentas y transferencias: efectivo y Nu, ajustes de saldo, ingresos/gastos
-# por cuenta, transferencias efectivo ↔ Nu, trazabilidad, respaldo y Excel
+# Cuentas y transferencias: efectivo y Nu, cuentas personalizadas (crear,
+# usar, editar y eliminar), ajustes de saldo, ingresos/gastos por cuenta,
+# transferencias efectivo ↔ Nu, trazabilidad, respaldo y Excel
 node e2e/accounts-flow.mjs
 node e2e/currencies-flow.mjs
 ```
@@ -248,7 +250,7 @@ Los scripts guardan capturas y archivos de prueba en `/tmp/ruta-shots`. En una m
 
 - `npm run build`: correcto; PWA con ~2 MB precargados y `sw.js` generado.
 - `npm run build:pages` (base `/finanzas-pwa/`): manifest, `start_url`, `scope`, íconos, splash, service worker y fallback offline verificados en Chromium y WebKit; el flujo completo también pasa sirviendo la app bajo `/finanzas-pwa/`.
-- `npm test`: 76/76 pruebas superadas.
+- `npm test`: 80/80 pruebas superadas.
 - Flujo completo móvil: superado en **Chromium** y en **WebKit** (Safari), incluido modo offline y exportación.
 - Escritorio 1440×1000: sin desbordamiento horizontal; descarga directa de Excel.
 - Simulación iOS Share: Excel y JSON compartidos con nombre y MIME correctos; cancelación manejada.
@@ -256,7 +258,7 @@ Los scripts guardan capturas y archivos de prueba en `/tmp/ruta-shots`. En una m
 - Flujo de temas (Claro, Oscuro, Rosa; persistencia, respaldo/restauración y formulario sin guardar): superado en Chromium y WebKit.
 - Flujo de categorías personalizadas (crear, usar, editar, Excel, eliminar en uso y restaurar respaldo): superado en Chromium y WebKit.
 - Flujo de monedas (finanzas separadas por COP/USD/CAD, convertidor en Ajustes, actualización automática de tasas, respaldo sin conexión, Excel y persistencia; sin módulo de Ahorros): superado en Chromium y WebKit.
-- Flujo de cuentas y transferencias (Efectivo, Nu, Nequi, Daviplata, Banco y Otro; ajustes de saldo; ingresos/gastos por cuenta; transferencias efectivo ↔ Nu; trazabilidad; dinero total convertido en Inicio; respaldo y Excel): superado en Chromium y WebKit.
+- Flujo de cuentas y transferencias (Efectivo, Nu, Nequi, Daviplata, Banco y Otro; crear, usar, editar y eliminar cuentas propias; ajustes de saldo; ingresos/gastos por cuenta; transferencias efectivo ↔ Nu; trazabilidad; dinero total convertido en Inicio; respaldo y Excel): superado en Chromium y WebKit.
 - Lighthouse (versión de producción): **Performance 99, Accessibility 100, Best Practices 100**.
 - Archivo Excel validado con ExcelJS: 7 hojas, valores correctos, filtros, fórmulas de totales, totales separados por moneda, saldos por cuenta y formatos de moneda/porcentaje.
 
@@ -267,7 +269,7 @@ Los scripts guardan capturas y archivos de prueba en `/tmp/ruta-shots`. En una m
 - **Montos por moneda.** COP se guarda en pesos enteros; USD y CAD se guardan con dos decimales. Los ingresos de Uber se registran por el **monto neto recibido** (después de la comisión); si quieres estimar el bruto, puedes anotarlo en la descripción.
 - **Tasas de cambio automáticas con respaldo offline.** Ruta consulta fuentes públicas gratuitas con CORS (primero `open.er-api.com`; si falla, `exchangerate-api.com` y `currency-api`) y guarda las tasas con 4 decimales, la fecha de la última actualización y la fuente. Si no hay conexión o todas las fuentes fallan, conserva las últimas tasas almacenadas. La app no envía datos personales: solo hace la consulta pública de tasas. También puedes fijar tasas manuales en **Ajustes → Convertidor de monedas → Editar tasas**.
 - **Sin módulo de Ahorros por ahora.** La app se enfoca en registrar ingresos y gastos por moneda y en llevar el dinero por cuenta; el convertidor y las tasas viven en **Ajustes**.
-- **Cuentas y transferencias.** Las cuentas son fijas (Efectivo, Nu, Nequi, Daviplata, Banco y Otro) y los movimientos se asignan según el método de pago. Las transferencias y los ajustes de saldo se guardan aparte de los ingresos/gastos, por lo que no alteran el balance del mes ni los reportes de Uber; solo cambian el saldo de las cuentas. Todo queda en la trazabilidad y en la copia de seguridad.
+- **Cuentas y transferencias.** Las cuentas fijas (Efectivo, Nu, Nequi, Daviplata, Banco y Otro) se complementan con las cuentas propias que crees. Los movimientos guardan la cuenta donde entró o salió el dinero; las transferencias y los ajustes de saldo se guardan aparte de los ingresos/gastos, por lo que no alteran el balance del mes ni los reportes de Uber; solo cambian el saldo de las cuentas. Todo queda en la trazabilidad y en la copia de seguridad.
 - **Un ingreso de Uber = un viaje.** El número de viajes es simplemente el conteo de ingresos de la categoría Uber; el promedio por viaje se calcula como ingresos de Uber ÷ número de viajes. No se piden horas ni número de viajes por registro.
 - **Categorías de ingreso:** Uber, Salario, Negocio, Ventas, Bonos, Propinas, Préstamo, Regalo y Otros. Los ingresos de Uber son los que usan la categoría Uber; los demás son “otros ingresos”.
 - **Ganancia real de Uber** = ingresos de Uber − gastos marcados como “Trabajo Uber”. Los gastos personales no se descuentan de esa métrica, pero sí del balance general.

@@ -1,4 +1,10 @@
-import type { CurrencyCode, CustomCategory, Settings, Transaction } from '../types'
+import type {
+  CurrencyCode,
+  CustomAccount,
+  CustomCategory,
+  Settings,
+  Transaction,
+} from '../types'
 import {
   categoryMonthRows,
   categoryTotals,
@@ -20,7 +26,14 @@ import {
   toCop,
   txCurrency,
 } from './currencies'
-import { ACCOUNTS, accountBalances, accountName, accountTotals } from './accounts'
+import {
+  accountBalances,
+  accountForPaymentMethod,
+  accountName,
+  accountTotals,
+  allAccounts,
+  isAccountId,
+} from './accounts'
 import { formatDateTime, monthShortYear, toDateKey } from './dates'
 import { formatNumber } from './format'
 
@@ -397,7 +410,12 @@ function buildResumen(
 // ─────────────────────────────────────────────────────────────────────
 // Hoja 2 · Movimientos
 // ─────────────────────────────────────────────────────────────────────
-function buildMovimientos(wb: any, transactions: Transaction[], customCategories: CustomCategory[]) {
+function buildMovimientos(
+  wb: any,
+  transactions: Transaction[],
+  customCategories: CustomCategory[],
+  customAccounts: CustomAccount[],
+) {
   const ws = wb.addWorksheet('Movimientos', {
     views: [{ state: 'frozen', ySplit: 4, showGridLines: false }],
     pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
@@ -427,7 +445,7 @@ function buildMovimientos(wb: any, transactions: Transaction[], customCategories
     'Tipo',
     'Categoría',
     'Descripción',
-    'Método de pago',
+    'Cuenta',
     'Origen / Ámbito',
     'Moneda',
     'Monto',
@@ -462,7 +480,11 @@ function buildMovimientos(wb: any, transactions: Transaction[], customCategories
       wrap: true,
       color: tx.description ? C.ink : C.muted,
     })
-    dataCell(ws, r, 6, paymentLabel(tx.paymentMethod), { fill })
+    const accountId =
+      tx.accountId && isAccountId(tx.accountId, customAccounts)
+        ? tx.accountId
+        : accountForPaymentMethod(tx.paymentMethod)
+    dataCell(ws, r, 6, accountName(accountId, customAccounts), { fill })
     dataCell(ws, r, 7, domainLabel(tx), { fill, color: C.muted })
     dataCell(ws, r, 8, currency, { align: 'center', bold: true, fill })
     dataCell(ws, r, 9, tx.amount, {
@@ -952,8 +974,9 @@ function buildCuentas(wb: any, transactions: Transaction[], settings: Settings) 
     transactions,
     settings.accountTransfers,
     settings.accountAdjustments,
+    settings.customAccounts,
   )
-  const totals = accountTotals(balances, 'COP', rates)
+  const totals = accountTotals(balances, 'COP', rates, settings.customAccounts)
   let r = 5
 
   sectionTitle(ws, r, 'Saldos por cuenta', 7)
@@ -962,7 +985,7 @@ function buildCuentas(wb: any, transactions: Transaction[], settings: Settings) 
   ws.mergeCells(r, 5, r, 7)
   r += 1
   let idx = 0
-  for (const account of ACCOUNTS) {
+  for (const account of allAccounts(settings.customAccounts)) {
     const nonzero = CURRENCY_CODES.filter((code) => balances[account.id][code] !== 0)
     const codes = nonzero.length > 0 ? nonzero : (['COP'] as CurrencyCode[])
     for (const code of codes) {
@@ -1026,8 +1049,8 @@ function buildCuentas(wb: any, transactions: Transaction[], settings: Settings) 
       const fill = rowFill(i)
       paintRange(ws, r, 1, 7, fill)
       dataCell(ws, r, 1, excelDate(transfer.date), { numFmt: DATE_FMT, align: 'center', fill })
-      dataCell(ws, r, 2, accountName(transfer.fromAccountId), { fill })
-      dataCell(ws, r, 3, accountName(transfer.toAccountId), { fill })
+      dataCell(ws, r, 2, accountName(transfer.fromAccountId, settings.customAccounts), { fill })
+      dataCell(ws, r, 3, accountName(transfer.toAccountId, settings.customAccounts), { fill })
       dataCell(ws, r, 4, transfer.currency, { align: 'center', fill })
       dataCell(ws, r, 5, transfer.amount, {
         numFmt: moneyFmt(transfer.currency),
@@ -1073,7 +1096,7 @@ function buildCuentas(wb: any, transactions: Transaction[], settings: Settings) 
       const fill = rowFill(i)
       paintRange(ws, r, 1, 7, fill)
       dataCell(ws, r, 1, excelDate(adjustment.date), { numFmt: DATE_FMT, align: 'center', fill })
-      dataCell(ws, r, 2, accountName(adjustment.accountId), { fill })
+      dataCell(ws, r, 2, accountName(adjustment.accountId, settings.customAccounts), { fill })
       dataCell(ws, r, 3, adjustment.currency, { align: 'center', fill })
       dataCell(ws, r, 4, adjustment.amount, {
         numFmt: moneyFmt(adjustment.currency),
@@ -1117,7 +1140,7 @@ export function buildWorkbook(
   const custom = settings.customCategories ?? []
   const copTransactions = toCopTransactions(transactions, settings)
   buildResumen(workbook, copTransactions, settings, custom)
-  buildMovimientos(workbook, transactions, custom)
+  buildMovimientos(workbook, transactions, custom, settings.customAccounts)
   buildUber(workbook, copTransactions, custom)
   buildMensual(workbook, copTransactions)
   buildCategorias(workbook, copTransactions, custom)

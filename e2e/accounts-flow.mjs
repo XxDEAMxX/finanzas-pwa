@@ -105,6 +105,7 @@ const addTx = async ({ kind, amount, category, method, description, date }) => {
   await page.locator('.tx-sheet .cat-chip').filter({ hasText: category }).first().click();
   await page.locator('.tx-sheet .amount-field input').fill(String(amount));
   await page.locator('.tx-sheet .method-chip', { hasText: method }).first().click();
+  if (description === 'Pago PayPal') await page.screenshot({ path: `${SHOTS}/tx-account-chips.png` });
   if (date) await page.locator('.tx-sheet input[type="date"]').fill(date);
   if (description) await page.locator('.tx-sheet input[maxlength="140"]').fill(description);
   await page.locator('.tx-sheet button[type="submit"]').click();
@@ -261,6 +262,73 @@ assert.ok((await accountCard('Efectivo').innerText()).includes('160.000'), 'Efec
 assert.ok((await accountCard('Nu').innerText()).includes('470.000'), 'Nu persiste');
 assert.ok((await text('.accounts-hero')).includes('$ 630.000'), 'total persiste');
 assert.ok((await text('.account-history-card')).includes('Transferencia Efectivo → Nu'), 'trazabilidad persiste');
+
+// 10. Crear cuenta personalizada (PayPal), usarla, editarla y eliminarla
+await page.getByRole('button', { name: 'Nueva cuenta' }).click();
+await page.waitForSelector('.account-sheet');
+await page.locator('.account-sheet input[maxlength="32"]').fill('Nu');
+await page.locator('.account-sheet button[type="submit"]').click();
+await waitText('.account-sheet .form-error', 'Ya existe una cuenta con ese nombre.');
+await page.locator('.account-sheet input[maxlength="32"]').fill('PayPal');
+await page.screenshot({ path: `${SHOTS}/account-sheet.png` });
+await page.locator('.account-sheet button[type="submit"]').click();
+await page.waitForSelector('.account-sheet', { state: 'detached', timeout: 6000 });
+await waitText('.toast-text', 'Cuenta “PayPal” creada');
+await closeToast();
+assert.equal(await page.locator('.account-card').count(), 7, 'siete cuentas tras crear PayPal');
+assert.ok((await accountCard('PayPal').innerText()).includes('0'), 'PayPal inicia en 0');
+
+await addTx({ kind: 'income', amount: '100000', category: 'Salario', method: 'PayPal', description: 'Pago PayPal', date: '2026-12-26' });
+await goAccounts();
+assert.ok((await accountCard('PayPal').innerText()).includes('100.000'), 'PayPal recibe ingreso: ' + (await accountCard('PayPal').innerText()));
+assert.ok((await text('.accounts-hero')).includes('$ 730.000'), 'total con PayPal: ' + (await text('.accounts-hero')));
+
+await transfer('PayPal', 'Nu', '40000', 'De PayPal a Nu');
+assert.ok((await accountCard('PayPal').innerText()).includes('60.000'), 'PayPal tras transferir: ' + (await accountCard('PayPal').innerText()));
+assert.ok((await accountCard('Nu').innerText()).includes('510.000'), 'Nu tras recibir de PayPal: ' + (await accountCard('Nu').innerText()));
+assert.ok((await text('.accounts-hero')).includes('$ 730.000'), 'el total sigue en 730.000 tras transferir');
+
+await page.getByRole('button', { name: 'Editar cuenta PayPal' }).click();
+await page.waitForSelector('.account-sheet');
+assert.ok((await text('.account-sheet .sheet-title')).includes('Editar cuenta'));
+await page.locator('.account-sheet input[maxlength="32"]').fill('PayPal Personal');
+await page.locator('.account-sheet button[type="submit"]').click();
+await page.waitForSelector('.account-sheet', { state: 'detached', timeout: 6000 });
+await waitText('.toast-text', 'Cuenta “PayPal Personal” actualizada');
+await closeToast();
+assert.ok((await accountCard('PayPal Personal').innerText()).includes('60.000'), 'cuenta editada conserva saldo');
+const historyAfterEdit = await text('.account-history-card');
+assert.ok(historyAfterEdit.includes('Pago PayPal') && historyAfterEdit.includes('PayPal Personal'), 'historial usa el nuevo nombre');
+
+backup = await stored();
+assert.equal(backup.settings.customAccounts.length, 1);
+const customAcc = backup.settings.customAccounts[0];
+assert.match(customAcc.id, /^acc_/);
+assert.equal(customAcc.name, 'PayPal Personal');
+const paypalTx = backup.transactions.find((t) => t.description === 'Pago PayPal');
+assert.equal(paypalTx.accountId, customAcc.id);
+assert.equal(paypalTx.paymentMethod, 'otro');
+assert.ok(backup.settings.accountTransfers.some((t) => t.fromAccountId === customAcc.id && t.toAccountId === 'nu'));
+
+await page.getByRole('button', { name: 'Eliminar cuenta PayPal Personal' }).click();
+await page.waitForSelector('.confirm-dialog');
+const deleteText = await text('.confirm-dialog');
+assert.ok(deleteText.includes('PayPal Personal') && deleteText.includes('“Otro”'), 'confirmación de borrado: ' + deleteText);
+await page.locator('.confirm-dialog').getByRole('button', { name: 'Eliminar cuenta' }).click();
+await page.waitForSelector('.confirm-dialog', { state: 'detached' });
+await waitText('.toast-text', 'Cuenta “PayPal Personal” eliminada');
+await closeToast();
+assert.equal(await page.locator('.account-card').count(), 6, 'vuelve a seis cuentas');
+assert.ok((await accountCard('Otro').innerText()).includes('60.000'), 'saldo de PayPal pasa a Otro: ' + (await accountCard('Otro').innerText()));
+assert.ok((await accountCard('Nu').innerText()).includes('510.000'), 'Nu conserva lo recibido');
+assert.ok((await text('.accounts-hero')).includes('$ 730.000'), 'el total se conserva tras eliminar');
+assert.ok((await text('.account-history-card')).includes('Transferencia Otro → Nu'), 'la transferencia queda en Otro');
+backup = await stored();
+assert.equal(backup.settings.customAccounts.length, 0);
+const movedTx = backup.transactions.find((t) => t.description === 'Pago PayPal');
+assert.equal(movedTx.accountId, 'otro');
+assert.equal(movedTx.paymentMethod, 'otro');
+assert.ok(backup.settings.accountTransfers.some((t) => t.fromAccountId === 'otro' && t.toAccountId === 'nu' && t.amount === 40000));
 
 assert.deepEqual(errors, [], 'Errores de consola: ' + JSON.stringify(errors));
 console.log('errors:', errors);

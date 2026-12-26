@@ -5,6 +5,7 @@ import type {
   AccountTransfer,
   CurrencyCode,
   CurrencyFilter,
+  CustomAccount,
   CustomCategory,
   ExchangeRates,
   QuickAddKind,
@@ -616,6 +617,76 @@ export default function App() {
     [commit, showToast],
   )
 
+  const handleAddAccount = useCallback(
+    async (input: Omit<CustomAccount, 'id'>): Promise<boolean> => {
+      const current = settingsRef.current
+      const account: CustomAccount = { ...input, id: `acc_${newId()}` }
+      const res = await commit(txsRef.current, {
+        ...current,
+        customAccounts: [...current.customAccounts, account],
+      })
+      if (res.idbOk || res.localOk) {
+        showToast(`Cuenta “${account.name}” creada`)
+        return true
+      }
+      return false
+    },
+    [commit, showToast],
+  )
+
+  const handleUpdateAccount = useCallback(
+    async (account: CustomAccount): Promise<boolean> => {
+      const current = settingsRef.current
+      const res = await commit(txsRef.current, {
+        ...current,
+        customAccounts: current.customAccounts.map((item) =>
+          item.id === account.id ? account : item,
+        ),
+      })
+      if (res.idbOk || res.localOk) {
+        showToast(`Cuenta “${account.name}” actualizada`)
+        return true
+      }
+      return false
+    },
+    [commit, showToast],
+  )
+
+  const handleDeleteAccount = useCallback(
+    async (accountId: string): Promise<boolean> => {
+      const current = settingsRef.current
+      const account = current.customAccounts.find((item) => item.id === accountId)
+      if (!account) return false
+      const now = new Date().toISOString()
+      const nextTxs = txsRef.current.map((tx) =>
+        tx.accountId === accountId
+          ? { ...tx, accountId: 'otro', paymentMethod: 'otro' as const, updatedAt: now }
+          : tx,
+      )
+      const nextTransfers = current.accountTransfers.flatMap((transfer) => {
+        const fromAccountId = transfer.fromAccountId === accountId ? 'otro' : transfer.fromAccountId
+        const toAccountId = transfer.toAccountId === accountId ? 'otro' : transfer.toAccountId
+        if (fromAccountId === toAccountId) return []
+        return [{ ...transfer, fromAccountId, toAccountId }]
+      })
+      const nextAdjustments = current.accountAdjustments.map((adjustment) =>
+        adjustment.accountId === accountId ? { ...adjustment, accountId: 'otro' } : adjustment,
+      )
+      const res = await commit(nextTxs, {
+        ...current,
+        customAccounts: current.customAccounts.filter((item) => item.id !== accountId),
+        accountTransfers: nextTransfers,
+        accountAdjustments: nextAdjustments,
+      })
+      if (res.idbOk || res.localOk) {
+        showToast(`Cuenta “${account.name}” eliminada`)
+        return true
+      }
+      return false
+    },
+    [commit, showToast],
+  )
+
   const revokeExcelUrl = useCallback(() => {
     if (excelUrlRef.current) {
       URL.revokeObjectURL(excelUrlRef.current)
@@ -852,6 +923,9 @@ export default function App() {
               onDisplayCurrencyChange={handleDisplayCurrencyChange}
               onAddTransfer={handleAddTransfer}
               onAddAdjustment={handleAddAdjustment}
+              onAddAccount={handleAddAccount}
+              onUpdateAccount={handleUpdateAccount}
+              onDeleteAccount={handleDeleteAccount}
               onOpenQuickAdd={openQuickAdd}
             />
           ) : null}
@@ -906,6 +980,7 @@ export default function App() {
           initial={txForm.initial}
           seed={txForm.seed}
           customCategories={settings.customCategories}
+          customAccounts={settings.customAccounts}
           onSave={(tx) => void handleSaveTx(tx)}
           onDelete={(tx) => void handleDelete(tx)}
           onClose={() => setTxForm(null)}

@@ -5,6 +5,7 @@ import {
   newId,
   normalizeAccountAdjustments,
   normalizeAccountTransfers,
+  normalizeCustomAccounts,
   normalizeSettings,
   normalizeTransaction,
   normalizeTransactions,
@@ -21,6 +22,7 @@ const baseTx: Transaction = {
   category: 'uber_viajes',
   description: 'Turno de la mañana',
   paymentMethod: 'transferencia',
+  accountId: 'banco',
   source: 'uber',
   createdAt: '2026-12-23T15:00:00.000Z',
   updatedAt: '2026-12-23T15:00:00.000Z',
@@ -41,6 +43,7 @@ describe('normalizeSettings', () => {
       exchangeRatesSource: null,
       accountTransfers: [],
       accountAdjustments: [],
+      customAccounts: [],
     })
   })
 
@@ -129,6 +132,57 @@ describe('monedas y tasas', () => {
     const unknown = normalizeTransaction({ ...baseTx, currency: 'EUR' })
     expect(unknown).toMatchObject({ currency: 'COP' })
     expect(normalizeTransaction({ ...baseTx, currency: 'USD', amount: 0.001 })).toBeNull()
+  })
+})
+
+describe('cuentas personalizadas', () => {
+  it('normaliza cuentas propias y descarta inválidas o duplicadas', () => {
+    const accounts = normalizeCustomAccounts([
+      { id: 'acc_bancolombia', name: '  Bancolombia  ', kind: 'account', icon: 'landmark', color: '#2563EB' },
+      { name: 'PayPal', kind: 'account', icon: 'no-existe', color: 'rojo' },
+      { id: 'acc_bancolombia', name: 'Otra', kind: 'account', icon: 'wallet', color: '#112233' },
+      { name: 'bancolombia', kind: 'account', icon: 'wallet', color: '#112233' },
+      { name: 'Efectivo', kind: 'cash', icon: 'banknote', color: '#65A30D' },
+      { name: 'Nu', kind: 'account', icon: 'smartphone', color: '#820AD1' },
+      { name: '   ', kind: 'account', icon: 'wallet', color: '#112233' },
+      { name: 'Mal id', id: 'otro', kind: 'account', icon: 'wallet', color: '#112233' },
+      'no-es-objeto',
+    ])
+    expect(accounts).toHaveLength(2)
+    expect(accounts[0]).toEqual({
+      id: 'acc_bancolombia',
+      name: 'Bancolombia',
+      kind: 'account',
+      icon: 'landmark',
+      color: '#2563EB',
+    })
+    expect(accounts[1]).toMatchObject({
+      name: 'PayPal',
+      kind: 'account',
+      icon: 'wallet',
+      color: '#2563EB',
+    })
+    expect(accounts[1].id).toMatch(/^acc_/)
+  })
+
+  it('conserva el accountId de una cuenta personalizada en los movimientos', () => {
+    const customAccounts = [
+      { id: 'acc_paypal', name: 'PayPal', kind: 'account' as const, icon: 'wallet', color: '#2563EB' },
+    ]
+    const tx = normalizeTransaction(
+      { ...baseTx, paymentMethod: 'otro', accountId: 'acc_paypal' },
+      new Set(),
+      [],
+      customAccounts,
+    )
+    expect(tx).toMatchObject({ accountId: 'acc_paypal', paymentMethod: 'otro' })
+    const fallback = normalizeTransaction(
+      { ...baseTx, paymentMethod: 'efectivo', accountId: 'acc_inexistente' },
+      new Set(),
+      [],
+      customAccounts,
+    )
+    expect(fallback).toMatchObject({ accountId: 'cash', paymentMethod: 'efectivo' })
   })
 })
 
@@ -286,6 +340,7 @@ describe('copias de seguridad', () => {
     accountAdjustments: [
       { id: 'adj_1', accountId: 'cash' as const, amount: 200000, currency: 'COP' as const, date: '2026-12-01', note: 'Saldo inicial', createdAt: '2026-12-01T12:00:00.000Z' },
     ],
+    customAccounts: [],
   }
 
   it('crea y lee una copia válida', () => {

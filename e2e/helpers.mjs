@@ -31,8 +31,19 @@ export async function pickCategory(page, label) {
   await chip.click();
 }
 
+const ACCOUNT_LABEL = {
+  Transferencia: 'Banco',
+  Tarjeta: 'Banco',
+  Efectivo: 'Efectivo',
+  Nequi: 'Nequi',
+  Daviplata: 'Daviplata',
+  Nu: 'Nu',
+  Otro: 'Otro',
+};
+
 export async function pickMethod(page, label) {
-  await page.locator('.tx-sheet .method-chip').filter({ hasText: label }).first().click();
+  const accountLabel = ACCOUNT_LABEL[label] ?? label;
+  await page.locator('.tx-sheet .method-chip').filter({ hasText: accountLabel }).first().click();
 }
 
 export async function addTransaction(page, tx) {

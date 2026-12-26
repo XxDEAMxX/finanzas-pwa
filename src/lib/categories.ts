@@ -353,6 +353,8 @@ export const CUSTOM_ICON_OPTIONS: { id: string; icon: LucideIcon }[] = [
   { id: 'bus', icon: Bus },
   { id: 'wallet', icon: Wallet },
   { id: 'banknote', icon: Banknote },
+  { id: 'landmark', icon: Landmark },
+  { id: 'credit-card', icon: CreditCard },
   { id: 'scissors', icon: Scissors },
   { id: 'camera', icon: Camera },
 ]

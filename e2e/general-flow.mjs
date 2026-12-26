@@ -23,7 +23,7 @@ await page.waitForSelector('.tx-sheet');
 await page.locator('.tx-sheet .cat-chip', { hasText: 'Salario' }).click();
 assert.equal(await page.locator('.tx-sheet input[placeholder="Ej: 12"]').count(), 0, 'Salario no muestra campos de Uber');
 await page.locator('.tx-sheet .amount-field input').fill('500000');
-await page.locator('.tx-sheet .method-chip', { hasText: 'Transferencia' }).click();
+await page.locator('.tx-sheet .method-chip', { hasText: 'Banco' }).click();
 await page.locator('.tx-sheet input[maxlength="140"]').fill('Quincena');
 await page.locator('.tx-sheet button[type=submit]').click();
 await page.waitForSelector('.tx-sheet', { state: 'detached' });

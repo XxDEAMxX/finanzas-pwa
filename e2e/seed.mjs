@@ -70,6 +70,7 @@ export function buildSeedBackup() {
       exchangeRatesSource: null,
       accountTransfers: [],
       accountAdjustments: [],
+      customAccounts: [],
     },
     transactions,
   }

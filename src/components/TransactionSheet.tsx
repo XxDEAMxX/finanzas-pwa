@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import type {
   CurrencyCode,
+  CustomAccount,
   CustomCategory,
   ExpenseScope,
   PaymentMethod,
@@ -26,11 +27,16 @@ import type {
   TxType,
 } from '../types'
 import {
-  PAYMENT_METHODS,
   categoriesFor,
   defaultCategoryId,
   resolveCategoryForTransaction,
 } from '../lib/categories'
+import {
+  accountForPaymentMethod,
+  allAccounts,
+  isAccountId,
+  paymentMethodForAccount,
+} from '../lib/accounts'
 import { hexToRgba } from '../lib/color'
 import {
   CURRENCY_CODES,
@@ -48,6 +54,7 @@ interface TransactionSheetProps {
   initial?: Transaction
   seed?: TxFormSeed
   customCategories: CustomCategory[]
+  customAccounts: CustomAccount[]
   onSave: (tx: Transaction) => void
   onDelete?: (tx: Transaction) => void
   onClose: () => void
@@ -62,6 +69,7 @@ export function TransactionSheet({
   initial,
   seed,
   customCategories,
+  customAccounts,
   onSave,
   onDelete,
   onClose,
@@ -74,6 +82,10 @@ export function TransactionSheet({
     if (initial) {
       const cat = resolveCategoryForTransaction(initial, customCategories)
       const currency: CurrencyCode = initial.currency ?? 'COP'
+      const accountId =
+        initial.accountId && isAccountId(initial.accountId, customAccounts)
+          ? initial.accountId
+          : accountForPaymentMethod(initial.paymentMethod)
       return {
         type: initial.type,
         scope: initial.scope ?? 'personal',
@@ -82,7 +94,7 @@ export function TransactionSheet({
         amount: amountToInputValue(initial.amount, currency),
         date: initial.date,
         description: initial.description,
-        paymentMethod: initial.paymentMethod,
+        accountId,
       }
     }
     const type: TxType = seed?.type ?? 'expense'
@@ -93,6 +105,8 @@ export function TransactionSheet({
       seed?.category && allowed.some((c) => c.id === seed.category)
         ? seed.category
         : defaultCategoryId({ type, scope, source: seed?.source })
+    const paymentMethod =
+      seed?.paymentMethod ?? paymentFor(type, category === 'uber_viajes')
     return {
       type,
       scope,
@@ -101,10 +115,9 @@ export function TransactionSheet({
       amount: '',
       date: seed?.date ?? todayKey(),
       description: '',
-      paymentMethod:
-        seed?.paymentMethod ?? paymentFor(type, category === 'uber_viajes'),
+      accountId: accountForPaymentMethod(paymentMethod),
     }
-  }, [initial, seed, customCategories])
+  }, [initial, seed, customCategories, customAccounts])
 
   const [type, setType] = useState<TxType>(initialValues.type)
   const [scope, setScope] = useState<ExpenseScope>(initialValues.scope)
@@ -113,9 +126,7 @@ export function TransactionSheet({
   const [amount, setAmount] = useState(initialValues.amount)
   const [date, setDate] = useState(initialValues.date)
   const [description, setDescription] = useState(initialValues.description)
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
-    initialValues.paymentMethod,
-  )
+  const [accountId, setAccountId] = useState(initialValues.accountId)
   const [error, setError] = useState<string | null>(null)
   const [invalidField, setInvalidField] = useState<string | null>(null)
 
@@ -123,6 +134,7 @@ export function TransactionSheet({
     () => categoriesFor({ type, scope, custom: customCategories }),
     [type, scope, customCategories],
   )
+  const accounts = useMemo(() => allAccounts(customAccounts), [customAccounts])
   const isUber = type === 'income' && category === 'uber_viajes'
   const editing = Boolean(initial)
 
@@ -138,11 +150,11 @@ export function TransactionSheet({
     if (next === 'income') {
       setScope('personal')
       setCategory('otros_ingresos')
-      setPaymentMethod('efectivo')
+      setAccountId('cash')
     } else {
       setScope('personal')
       setCategory(defaultCategoryId({ type: 'expense', scope: 'personal' }))
-      setPaymentMethod('efectivo')
+      setAccountId('cash')
     }
   }
 
@@ -181,6 +193,7 @@ export function TransactionSheet({
       : defaultCategoryId({ type, scope })
     const now = new Date().toISOString()
 
+    const paymentMethod = paymentMethodForAccount(accountId)
     const tx: Transaction = {
       id: initial?.id ?? newId(),
       type,
@@ -190,6 +203,7 @@ export function TransactionSheet({
       category: finalCategory,
       description: description.trim().slice(0, 140),
       paymentMethod,
+      accountId,
       createdAt: initial?.createdAt ?? now,
       updatedAt: now,
     }
@@ -423,18 +437,26 @@ export function TransactionSheet({
               {type === 'income' ? '¿En qué cuenta recibiste el pago?' : '¿Con qué cuenta pagaste?'}
             </span>
             <div className="method-chips" role="group" aria-labelledby={`${baseId}-method`}>
-              {PAYMENT_METHODS.map((method) => (
-                <button
-                  key={method.id}
-                  type="button"
-                  className={`method-chip ${paymentMethod === method.id ? 'is-selected' : ''}`.trim()}
-                  onClick={() => setPaymentMethod(method.id)}
-                  aria-pressed={paymentMethod === method.id}
-                >
-                  {method.label}
-                </button>
-              ))}
+              {accounts.map((account) => {
+                const AccountIcon = account.icon
+                const selected = accountId === account.id
+                return (
+                  <button
+                    key={account.id}
+                    type="button"
+                    className={`method-chip ${selected ? 'is-selected' : ''}`.trim()}
+                    onClick={() => setAccountId(account.id)}
+                    aria-pressed={selected}
+                  >
+                    <AccountIcon size={14} strokeWidth={2.2} aria-hidden="true" />
+                    {account.name}
+                  </button>
+                )
+              })}
             </div>
+            <p className="field-hint">
+              ¿No aparece tu cuenta? Créala en la pestaña <strong>Cuentas</strong>.
+            </p>
           </div>
 
           <div className="form-block">

@@ -11,7 +11,9 @@ import type {
   AccountKind,
   AccountTransfer,
   CurrencyCode,
+  CustomAccount,
   ExchangeRates,
+  FixedAccountId,
   PaymentMethod,
   Transaction,
 } from '../types'
@@ -22,6 +24,7 @@ import {
   toCop,
   txCurrency,
 } from './currencies'
+import { getCustomIcon } from './categories'
 
 export interface AccountDef {
   id: AccountId
@@ -29,10 +32,11 @@ export interface AccountDef {
   kind: AccountKind
   icon: LucideIcon
   color: string
+  custom?: boolean
 }
 
 /** Cuentas fijas: efectivo (físico) y plataformas digitales, incluida Nu. */
-export const ACCOUNTS: AccountDef[] = [
+export const ACCOUNTS: (AccountDef & { id: FixedAccountId })[] = [
   { id: 'cash', name: 'Efectivo', kind: 'cash', icon: Banknote, color: '#6E8B16' },
   { id: 'nu', name: 'Nu', kind: 'account', icon: Smartphone, color: '#820AD1' },
   { id: 'nequi', name: 'Nequi', kind: 'account', icon: Smartphone, color: '#E6007E' },
@@ -41,18 +45,45 @@ export const ACCOUNTS: AccountDef[] = [
   { id: 'otro', name: 'Otro', kind: 'account', icon: CircleDollarSign, color: '#64748B' },
 ]
 
-export const ACCOUNT_IDS: AccountId[] = ACCOUNTS.map((account) => account.id)
+export const ACCOUNT_IDS: FixedAccountId[] = ACCOUNTS.map((account) => account.id)
 
-export function isAccountId(value: unknown): value is AccountId {
+export function isFixedAccountId(value: unknown): value is FixedAccountId {
   return typeof value === 'string' && (ACCOUNT_IDS as string[]).includes(value)
 }
 
-export function accountDef(id: AccountId): AccountDef {
-  return ACCOUNTS.find((account) => account.id === id) ?? ACCOUNTS[ACCOUNTS.length - 1]
+export function customAccountDefs(customAccounts: CustomAccount[] = []): AccountDef[] {
+  return customAccounts.map((account) => ({
+    id: account.id,
+    name: account.name,
+    kind: account.kind,
+    icon: getCustomIcon(account.icon),
+    color: account.color,
+    custom: true,
+  }))
 }
 
-export function accountName(id: AccountId): string {
-  return accountDef(id).name
+/** Todas las cuentas: las fijas (Efectivo, Nu, …) y las creadas por el usuario. */
+export function allAccounts(customAccounts: CustomAccount[] = []): AccountDef[] {
+  return [...ACCOUNTS, ...customAccountDefs(customAccounts)]
+}
+
+export function isAccountId(
+  value: unknown,
+  customAccounts: CustomAccount[] = [],
+): value is AccountId {
+  if (typeof value !== 'string') return false
+  return isFixedAccountId(value) || customAccounts.some((account) => account.id === value)
+}
+
+export function accountDef(id: AccountId, customAccounts: CustomAccount[] = []): AccountDef {
+  return (
+    allAccounts(customAccounts).find((account) => account.id === id) ??
+    ACCOUNTS[ACCOUNTS.length - 1]
+  )
+}
+
+export function accountName(id: AccountId, customAccounts: CustomAccount[] = []): string {
+  return accountDef(id, customAccounts).name
 }
 
 /** Asigna cada método de pago a la cuenta donde entra o sale el dinero. */
@@ -93,9 +124,9 @@ export function paymentMethodForAccount(id: AccountId): PaymentMethod {
 
 export type AccountBalances = Record<AccountId, Record<CurrencyCode, number>>
 
-export function emptyAccountBalances(): AccountBalances {
+export function emptyAccountBalances(customAccounts: CustomAccount[] = []): AccountBalances {
   const balances = {} as AccountBalances
-  for (const account of ACCOUNTS) {
+  for (const account of allAccounts(customAccounts)) {
     balances[account.id] = { COP: 0, USD: 0, CAD: 0 }
   }
   return balances
@@ -109,13 +140,19 @@ export function accountBalances(
   transactions: Transaction[],
   transfers: AccountTransfer[],
   adjustments: AccountAdjustment[],
+  customAccounts: CustomAccount[] = [],
 ): AccountBalances {
-  const balances = emptyAccountBalances()
+  const balances = emptyAccountBalances(customAccounts)
+  const resolveAccount = (tx: Transaction): AccountId => {
+    if (tx.accountId && isAccountId(tx.accountId, customAccounts)) return tx.accountId
+    return accountForPaymentMethod(tx.paymentMethod)
+  }
   for (const tx of transactions) {
-    const account = accountForPaymentMethod(tx.paymentMethod)
+    const account = resolveAccount(tx)
+    const target = balances[account] ? account : 'otro'
     const currency = txCurrency(tx)
     const delta = tx.type === 'income' ? tx.amount : -tx.amount
-    balances[account][currency] = roundMoney(balances[account][currency] + delta, currency)
+    balances[target][currency] = roundMoney(balances[target][currency] + delta, currency)
   }
   for (const transfer of transfers) {
     balances[transfer.fromAccountId][transfer.currency] = roundMoney(
@@ -166,14 +203,16 @@ export function accountTotals(
   balances: AccountBalances,
   displayCurrency: CurrencyCode,
   rates: ExchangeRates,
+  customAccounts: CustomAccount[] = [],
 ): AccountTotals {
   const cash: Record<CurrencyCode, number> = { COP: 0, USD: 0, CAD: 0 }
   const accounts: Record<CurrencyCode, number> = { COP: 0, USD: 0, CAD: 0 }
   const total: Record<CurrencyCode, number> = { COP: 0, USD: 0, CAD: 0 }
 
-  for (const def of ACCOUNTS) {
+  for (const def of allAccounts(customAccounts)) {
+    const accountBalance = balances[def.id] ?? { COP: 0, USD: 0, CAD: 0 }
     for (const code of CURRENCY_CODES) {
-      const value = balances[def.id][code]
+      const value = accountBalance[code]
       total[code] = roundMoney(total[code] + value, code)
       if (def.kind === 'cash') {
         cash[code] = roundMoney(cash[code] + value, code)
@@ -231,15 +270,20 @@ export function accountMovements(
   transactions: Transaction[],
   transfers: AccountTransfer[],
   adjustments: AccountAdjustment[],
+  customAccounts: CustomAccount[] = [],
 ): AccountMovement[] {
   const items: AccountMovement[] = []
   for (const tx of transactions) {
+    const accountId =
+      tx.accountId && isAccountId(tx.accountId, customAccounts)
+        ? tx.accountId
+        : accountForPaymentMethod(tx.paymentMethod)
     items.push({
       id: `tx:${tx.id}`,
       kind: 'transaction',
       date: tx.date,
       createdAt: tx.createdAt,
-      accountId: accountForPaymentMethod(tx.paymentMethod),
+      accountId,
       currency: txCurrency(tx),
       amount: tx.type === 'income' ? tx.amount : -tx.amount,
       title: tx.type === 'income' ? 'Ingreso' : 'Gasto',

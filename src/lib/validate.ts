@@ -3,6 +3,7 @@ import type {
   AccountTransfer,
   BackupFile,
   CurrencyCode,
+  CustomAccount,
   CustomCategory,
   ExchangeRates,
   ExpenseScope,
@@ -26,8 +27,9 @@ import {
   roundMoney,
   roundRate,
 } from './currencies'
-import { isAccountId } from './accounts'
+import { ACCOUNTS, accountForPaymentMethod, isAccountId } from './accounts'
 import { isValidDateKey, todayKey } from './dates'
+import { normalizeText } from './format'
 
 export const THEME_NAMES: ThemeName[] = ['light', 'dark', 'pink']
 
@@ -46,6 +48,7 @@ export const DEFAULT_SETTINGS: Settings = {
   exchangeRatesSource: null,
   accountTransfers: [],
   accountAdjustments: [],
+  customAccounts: [],
 }
 
 export const MAX_CUSTOM_CATEGORIES = 80
@@ -111,6 +114,37 @@ function cleanIsoDateOrNull(value: unknown): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toISOString()
 }
 
+export const MAX_CUSTOM_ACCOUNTS = 30
+
+/** Normaliza las cuentas creadas por el usuario (plataformas o billeteras). */
+export function normalizeCustomAccounts(raw: unknown): CustomAccount[] {
+  if (!Array.isArray(raw)) return []
+  const result: CustomAccount[] = []
+  const ids = new Set<string>()
+  const names = new Set<string>(ACCOUNTS.map((account) => normalizeText(account.name)))
+  for (const item of raw) {
+    if (!isRecord(item)) continue
+    const name =
+      typeof item.name === 'string'
+        ? item.name.trim().replace(/\s+/g, ' ').slice(0, 32)
+        : ''
+    if (!name) continue
+    const nameKey = normalizeText(name)
+    if (names.has(nameKey)) continue
+    let id = typeof item.id === 'string' ? item.id.trim().slice(0, 80) : ''
+    if (!id) id = `acc_${newId()}`
+    else if (ids.has(id) || !id.startsWith('acc_')) continue
+    const kind = item.kind === 'cash' ? 'cash' : 'account'
+    const icon = isCustomIconId(item.icon) ? item.icon : 'wallet'
+    const color = isHexColor(item.color) ? item.color : '#2563EB'
+    ids.add(id)
+    names.add(nameKey)
+    result.push({ id, name, kind, icon, color })
+    if (result.length >= MAX_CUSTOM_ACCOUNTS) break
+  }
+  return result
+}
+
 export function normalizeExchangeRates(raw: unknown): ExchangeRates {
   if (!isRecord(raw)) return { ...DEFAULT_EXCHANGE_RATES }
   const clean = (value: unknown, fallback: number): number => {
@@ -124,13 +158,16 @@ export function normalizeExchangeRates(raw: unknown): ExchangeRates {
   }
 }
 
-export function normalizeAccountTransfers(raw: unknown): AccountTransfer[] {
+export function normalizeAccountTransfers(
+  raw: unknown,
+  customAccounts: CustomAccount[] = [],
+): AccountTransfer[] {
   if (!Array.isArray(raw)) return []
   const result: AccountTransfer[] = []
   const ids = new Set<string>()
   for (const item of raw) {
     if (!isRecord(item)) continue
-    if (!isAccountId(item.fromAccountId) || !isAccountId(item.toAccountId)) continue
+    if (!isAccountId(item.fromAccountId, customAccounts) || !isAccountId(item.toAccountId, customAccounts)) continue
     if (item.fromAccountId === item.toAccountId) continue
     if (!isCurrencyCode(item.currency)) continue
     const amountRaw = typeof item.amount === 'string' ? Number(item.amount) : item.amount
@@ -157,13 +194,16 @@ export function normalizeAccountTransfers(raw: unknown): AccountTransfer[] {
   return result
 }
 
-export function normalizeAccountAdjustments(raw: unknown): AccountAdjustment[] {
+export function normalizeAccountAdjustments(
+  raw: unknown,
+  customAccounts: CustomAccount[] = [],
+): AccountAdjustment[] {
   if (!Array.isArray(raw)) return []
   const result: AccountAdjustment[] = []
   const ids = new Set<string>()
   for (const item of raw) {
     if (!isRecord(item)) continue
-    if (!isAccountId(item.accountId)) continue
+    if (!isAccountId(item.accountId, customAccounts)) continue
     if (!isCurrencyCode(item.currency)) continue
     const amountRaw = typeof item.amount === 'string' ? Number(item.amount) : item.amount
     if (typeof amountRaw !== 'number' || !Number.isFinite(amountRaw)) continue
@@ -210,8 +250,9 @@ export function normalizeSettings(raw: unknown): Settings {
     typeof raw.exchangeRatesSource === 'string' && raw.exchangeRatesSource.trim()
       ? raw.exchangeRatesSource.trim().slice(0, 80)
       : null
-  const accountTransfers = normalizeAccountTransfers(raw.accountTransfers)
-  const accountAdjustments = normalizeAccountAdjustments(raw.accountAdjustments)
+  const customAccounts = normalizeCustomAccounts(raw.customAccounts)
+  const accountTransfers = normalizeAccountTransfers(raw.accountTransfers, customAccounts)
+  const accountAdjustments = normalizeAccountAdjustments(raw.accountAdjustments, customAccounts)
   return {
     userName,
     monthlyBudget,
@@ -223,6 +264,7 @@ export function normalizeSettings(raw: unknown): Settings {
     exchangeRatesSource,
     accountTransfers,
     accountAdjustments,
+    customAccounts,
   }
 }
 
@@ -234,6 +276,7 @@ export function normalizeTransaction(
   raw: unknown,
   seenIds: Set<string> = new Set(),
   customCategories: CustomCategory[] = [],
+  customAccounts: CustomAccount[] = [],
 ): Transaction | null {
   if (!isRecord(raw)) return null
   if (raw.type !== 'income' && raw.type !== 'expense') return null
@@ -281,6 +324,10 @@ export function normalizeTransaction(
   const paymentMethod: PaymentMethod = isPaymentMethod(raw.paymentMethod)
     ? raw.paymentMethod
     : 'otro'
+  const rawAccountId = typeof raw.accountId === 'string' ? raw.accountId.trim() : ''
+  const accountId = isAccountId(rawAccountId, customAccounts)
+    ? rawAccountId
+    : accountForPaymentMethod(paymentMethod)
   const description =
     typeof raw.description === 'string' ? raw.description.trim().slice(0, 140) : ''
   const now = new Date().toISOString()
@@ -300,6 +347,7 @@ export function normalizeTransaction(
     category,
     description,
     paymentMethod,
+    accountId,
     createdAt,
     updatedAt,
   }
@@ -313,6 +361,7 @@ export function normalizeTransaction(
 export function normalizeTransactions(
   rawList: unknown[],
   customCategories: CustomCategory[] = [],
+  customAccounts: CustomAccount[] = [],
 ): {
   transactions: Transaction[]
   skipped: number
@@ -321,7 +370,7 @@ export function normalizeTransactions(
   const transactions: Transaction[] = []
   let skipped = 0
   for (const item of rawList) {
-    const tx = normalizeTransaction(item, seen, customCategories)
+    const tx = normalizeTransaction(item, seen, customCategories, customAccounts)
     if (tx) transactions.push(tx)
     else skipped += 1
   }
@@ -379,6 +428,7 @@ export function parseBackup(text: string): ParsedBackup {
   const { transactions, skipped } = normalizeTransactions(
     rawList,
     settings.customCategories,
+    settings.customAccounts,
   )
   if (rawList.length > 0 && transactions.length === 0) {
     throw new Error('Ningún movimiento del archivo es válido. No se hicieron cambios.')

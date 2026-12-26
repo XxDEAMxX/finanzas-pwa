@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type {
   AccountAdjustment,
   AccountTransfer,
+  CustomAccount,
   ExchangeRates,
   Transaction,
 } from '../../types'
@@ -9,7 +10,10 @@ import {
   accountBalances,
   accountForPaymentMethod,
   accountMovements,
+  accountName,
   accountTotals,
+  allAccounts,
+  isAccountId,
   paymentMethodForAccount,
 } from '../accounts'
 
@@ -130,5 +134,38 @@ describe('cuentas y plataformas', () => {
     })
     const expense = movements.find((m) => m.kind === 'transaction' && m.amount < 0)
     expect(expense).toMatchObject({ accountId: 'nu', amount: -40000 })
+  })
+})
+
+describe('cuentas personalizadas', () => {
+  const custom: CustomAccount[] = [
+    { id: 'acc_paypal', name: 'PayPal', kind: 'account', icon: 'wallet', color: '#2563EB' },
+    { id: 'acc_caja', name: 'Caja fuerte', kind: 'cash', icon: 'banknote', color: '#65A30D' },
+  ]
+
+  it('incluye las cuentas propias y valida sus IDs', () => {
+    expect(allAccounts(custom).map((a) => a.id)).toContain('acc_paypal')
+    expect(allAccounts(custom).map((a) => a.id)).toContain('acc_caja')
+    expect(isAccountId('acc_paypal', custom)).toBe(true)
+    expect(isAccountId('acc_paypal')).toBe(false)
+    expect(isAccountId('cash', custom)).toBe(true)
+    expect(accountName('acc_paypal', custom)).toBe('PayPal')
+  })
+
+  it('suma movimientos de cuentas propias en saldos y totales', () => {
+    const txs: Transaction[] = [
+      { ...tx('p1', 'income', 50000, 'otro'), accountId: 'acc_paypal' },
+      { ...tx('c1', 'income', 20000, 'efectivo'), accountId: 'acc_caja' },
+    ]
+    const balances = accountBalances(txs, [], [], custom)
+    expect(balances.acc_paypal.COP).toBe(50000)
+    expect(balances.acc_caja.COP).toBe(20000)
+    const totals = accountTotals(balances, 'COP', RATES, custom)
+    // Caja fuerte es tipo efectivo; PayPal es cuenta digital.
+    expect(totals.cash.COP).toBe(20000)
+    expect(totals.accounts.COP).toBe(50000)
+    expect(totals.totalDisplay).toBe(70000)
+    const movements = accountMovements(txs, [], [], custom)
+    expect(movements.find((m) => m.id === 'tx:p1')).toMatchObject({ accountId: 'acc_paypal', amount: 50000 })
   })
 })

@@ -14,6 +14,7 @@ const SETTINGS: Settings = {
   exchangeRatesSource: null,
   accountTransfers: [],
   accountAdjustments: [],
+  customAccounts: [],
 }
 
 const TXS: Transaction[] = [
@@ -130,16 +131,16 @@ describe('reporte Excel', () => {
     const wb = await roundTrip(TXS)
     const ws = wb.getWorksheet('Movimientos')!
     expect(valuesOf(ws, 4).slice(0, 10)).toEqual([
-      'Fecha', 'Mes', 'Tipo', 'Categoría', 'Descripción', 'Método de pago', 'Origen / Ámbito', 'Moneda', 'Monto', 'Registrado',
+      'Fecha', 'Mes', 'Tipo', 'Categoría', 'Descripción', 'Cuenta', 'Origen / Ámbito', 'Moneda', 'Monto', 'Registrado',
     ])
     expect(valuesOf(ws, 5).slice(0, 9)).toEqual([
       '2026-11-10', 'nov 2026', 'Gasto', 'Gasolina', 'Tanqueada', 'Efectivo', 'Trabajo · Uber', 'COP', 38000,
     ])
     expect(valuesOf(ws, 6).slice(0, 9)).toEqual([
-      '2026-11-28', 'nov 2026', 'Ingreso', 'Uber', 'Turno de noviembre', 'Transferencia', 'Uber', 'COP', 410000,
+      '2026-11-28', 'nov 2026', 'Ingreso', 'Uber', 'Turno de noviembre', 'Banco', 'Uber', 'COP', 410000,
     ])
     expect(valuesOf(ws, 9).slice(0, 9)).toEqual([
-      '2026-12-23', 'dic 2026', 'Ingreso', 'Uber', 'Turno de la mañana', 'Transferencia', 'Uber', 'COP', 185000,
+      '2026-12-23', 'dic 2026', 'Ingreso', 'Uber', 'Turno de la mañana', 'Banco', 'Uber', 'COP', 185000,
     ])
     expect(valuesOf(ws, 10).slice(0, 4)).toEqual(['2026-12-23', 'dic 2026', 'Gasto', 'Gasolina'])
     // 10 columnas: sin Viajes ni Horas por fila

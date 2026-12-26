@@ -25,6 +25,8 @@ export interface Transaction {
   category: string
   description: string
   paymentMethod: PaymentMethod
+  /** Cuenta donde entra o sale el dinero (fija o personalizada). */
+  accountId?: AccountId
   /** Solo ingresos: Uber u otro ingreso. */
   source?: IncomeSource
   /** Solo gastos: personal o del trabajo (Uber). */
@@ -50,8 +52,17 @@ export interface ExchangeRates {
   cadCop: number
 }
 
-export type AccountId = 'cash' | 'nu' | 'nequi' | 'daviplata' | 'banco' | 'otro'
+export type FixedAccountId = 'cash' | 'nu' | 'nequi' | 'daviplata' | 'banco' | 'otro'
+export type AccountId = string
 export type AccountKind = 'cash' | 'account'
+
+export interface CustomAccount {
+  id: string
+  name: string
+  kind: AccountKind
+  icon: string
+  color: string
+}
 
 export interface AccountTransfer {
   id: string
@@ -95,6 +106,8 @@ export interface Settings {
   accountTransfers: AccountTransfer[]
   /** Ajustes de saldo de una cuenta (para fijar el dinero real disponible). */
   accountAdjustments: AccountAdjustment[]
+  /** Cuentas creadas por el usuario (plataformas o billeteras propias). */
+  customAccounts: CustomAccount[]
 }
 
 export interface BackupFile {

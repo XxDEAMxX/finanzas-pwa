@@ -8,8 +8,11 @@ import {
   ChevronDown,
   CircleAlert,
   Landmark,
+  Pencil,
+  Plus,
   ReceiptText,
   SlidersHorizontal,
+  Trash2,
   X,
 } from 'lucide-react'
 import type {
@@ -17,6 +20,7 @@ import type {
   AccountId,
   AccountTransfer,
   CurrencyCode,
+  CustomAccount,
   Settings,
   Transaction,
 } from '../types'
@@ -32,7 +36,7 @@ import {
 import { dateGroupLabel, isValidDateKey, todayKey } from '../lib/dates'
 import { hexToRgba } from '../lib/color'
 import {
-  ACCOUNTS,
+  allAccounts,
   accountBalances,
   accountDisplayBalance,
   accountMovements,
@@ -42,7 +46,10 @@ import {
   type AccountMovement,
 } from '../lib/accounts'
 import { resolveCategoryForTransaction } from '../lib/categories'
+import { normalizeText } from '../lib/format'
+import { AccountSheet } from '../components/AccountSheet'
 import { AmountInput } from '../components/AmountInput'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Sheet } from '../components/Sheet'
 
 interface AccountsScreenProps {
@@ -52,6 +59,9 @@ interface AccountsScreenProps {
   onDisplayCurrencyChange: (currency: CurrencyCode) => void
   onAddTransfer: (input: Omit<AccountTransfer, 'id' | 'createdAt'>) => Promise<boolean>
   onAddAdjustment: (input: Omit<AccountAdjustment, 'id' | 'createdAt'>) => Promise<boolean>
+  onAddAccount: (input: Omit<CustomAccount, 'id'>) => Promise<boolean>
+  onUpdateAccount: (account: CustomAccount) => Promise<boolean>
+  onDeleteAccount: (accountId: string) => Promise<boolean>
   onOpenQuickAdd: () => void
 }
 
@@ -64,12 +74,19 @@ function signedAmount(amount: number, currency: CurrencyCode): string {
 
 interface TransferSheetProps {
   balances: AccountBalances
+  customAccounts: CustomAccount[]
   initialFrom: AccountId
   onSubmit: (data: Omit<AccountTransfer, 'id' | 'createdAt'>) => Promise<string | null>
   onClose: () => void
 }
 
-function TransferSheet({ balances, initialFrom, onSubmit, onClose }: TransferSheetProps) {
+function TransferSheet({
+  balances,
+  customAccounts,
+  initialFrom,
+  onSubmit,
+  onClose,
+}: TransferSheetProps) {
   const titleId = useId()
   const baseId = useId()
   const [fromAccountId, setFromAccountId] = useState<AccountId>(initialFrom)
@@ -84,12 +101,13 @@ function TransferSheet({ balances, initialFrom, onSubmit, onClose }: TransferShe
   const [saving, setSaving] = useState(false)
 
   const meta = currencyMeta(currency)
-  const available = balances[fromAccountId][currency]
+  const accounts = allAccounts(customAccounts)
+  const available = balances[fromAccountId]?.[currency] ?? 0
 
   const handleFrom = (next: AccountId) => {
     setFromAccountId(next)
     if (toAccountId === next) {
-      setToAccountId(ACCOUNTS.find((account) => account.id !== next)?.id ?? 'otro')
+      setToAccountId(accounts.find((account) => account.id !== next)?.id ?? 'otro')
     }
     if (error) setError(null)
   }
@@ -115,7 +133,7 @@ function TransferSheet({ balances, initialFrom, onSubmit, onClose }: TransferShe
     }
     if (amount > available + 0.001) {
       setError(
-        `No tienes saldo suficiente en ${accountName(fromAccountId)} (${formatCurrency(
+        `No tienes saldo suficiente en ${accountName(fromAccountId, customAccounts)} (${formatCurrency(
           available,
           currency,
         )}).`,
@@ -172,7 +190,7 @@ function TransferSheet({ balances, initialFrom, onSubmit, onClose }: TransferShe
                 value={fromAccountId}
                 onChange={(event) => handleFrom(event.target.value as AccountId)}
               >
-                {ACCOUNTS.map((account) => (
+                {accounts.map((account) => (
                   <option key={account.id} value={account.id}>
                     {account.name}
                   </option>
@@ -196,11 +214,13 @@ function TransferSheet({ balances, initialFrom, onSubmit, onClose }: TransferShe
                   if (error) setError(null)
                 }}
               >
-                {ACCOUNTS.filter((account) => account.id !== fromAccountId).map((account) => (
-                  <option key={account.id} value={account.id}>
-                    {account.name}
-                  </option>
-                ))}
+                {accounts
+                  .filter((account) => account.id !== fromAccountId)
+                  .map((account) => (
+                    <option key={account.id} value={account.id}>
+                      {account.name}
+                    </option>
+                  ))}
               </select>
               <ChevronDown size={16} className="select-caret" aria-hidden="true" />
             </div>
@@ -224,7 +244,7 @@ function TransferSheet({ balances, initialFrom, onSubmit, onClose }: TransferShe
           </div>
 
           <div className="transfer-available">
-            <span>Saldo disponible en {accountName(fromAccountId)}</span>
+            <span>Saldo disponible en {accountName(fromAccountId, customAccounts)}</span>
             <strong>{formatCurrency(available, currency)}</strong>
           </div>
 
@@ -315,11 +335,18 @@ function TransferSheet({ balances, initialFrom, onSubmit, onClose }: TransferShe
 interface AdjustSheetProps {
   accountId: AccountId
   balances: AccountBalances
+  customAccounts: CustomAccount[]
   onSubmit: (data: Omit<AccountAdjustment, 'id' | 'createdAt'>) => Promise<string | null>
   onClose: () => void
 }
 
-function AdjustSheet({ accountId, balances, onSubmit, onClose }: AdjustSheetProps) {
+function AdjustSheet({
+  accountId,
+  balances,
+  customAccounts,
+  onSubmit,
+  onClose,
+}: AdjustSheetProps) {
   const titleId = useId()
   const baseId = useId()
   const [currency, setCurrency] = useState<CurrencyCode>('COP')
@@ -379,7 +406,7 @@ function AdjustSheet({ accountId, balances, onSubmit, onClose }: AdjustSheetProp
         <div>
           <p className="sheet-kicker">Cuentas</p>
           <h2 id={titleId} className="sheet-title">
-            Ajustar saldo de {accountName(accountId)}
+            Ajustar saldo de {accountName(accountId, customAccounts)}
           </h2>
         </div>
         <button type="button" className="icon-btn" onClick={onClose} aria-label="Cerrar" data-autofocus>
@@ -506,19 +533,25 @@ export function AccountsScreen({
   onDisplayCurrencyChange,
   onAddTransfer,
   onAddAdjustment,
+  onAddAccount,
+  onUpdateAccount,
+  onDeleteAccount,
   onOpenQuickAdd,
 }: AccountsScreenProps) {
   const rates = settings.exchangeRates
+  const accounts = allAccounts(settings.customAccounts)
   const balances = accountBalances(
     transactions,
     settings.accountTransfers,
     settings.accountAdjustments,
+    settings.customAccounts,
   )
-  const totals = accountTotals(balances, displayCurrency, rates)
+  const totals = accountTotals(balances, displayCurrency, rates, settings.customAccounts)
   const movements = accountMovements(
     transactions,
     settings.accountTransfers,
     settings.accountAdjustments,
+    settings.customAccounts,
   )
   const [historyFilter, setHistoryFilter] = useState<AccountId | 'ALL'>('ALL')
   const [transferSheet, setTransferSheet] = useState<{
@@ -529,6 +562,12 @@ export function AccountsScreen({
     accountId: AccountId
     key: number
   } | null>(null)
+  const [accountSheet, setAccountSheet] = useState<{
+    initial?: CustomAccount
+    key: number
+  } | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<CustomAccount | null>(null)
+  const [deleting, setDeleting] = useState(false)
   const sheetSeq = useRef(0)
 
   const nextSheetKey = () => {
@@ -558,6 +597,33 @@ export function AccountsScreen({
     return ok ? null : 'No se pudo guardar el ajuste. Intenta de nuevo.'
   }
 
+  const handleAccountSubmit = async (
+    data: Omit<CustomAccount, 'id'>,
+    id?: string,
+  ): Promise<string | null> => {
+    const key = normalizeText(data.name)
+    if (accounts.some((account) => account.id !== id && normalizeText(account.name) === key)) {
+      return 'Ya existe una cuenta con ese nombre.'
+    }
+    if (id) {
+      const ok = await onUpdateAccount({ ...data, id })
+      return ok ? null : 'No se pudo guardar la cuenta. Intenta de nuevo.'
+    }
+    const ok = await onAddAccount(data)
+    return ok ? null : 'No se pudo crear la cuenta. Intenta de nuevo.'
+  }
+
+  const confirmDelete = async () => {
+    if (!deleteTarget || deleting) return
+    setDeleting(true)
+    try {
+      await onDeleteAccount(deleteTarget.id)
+      setDeleteTarget(null)
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   const renderMovement = (movement: AccountMovement) => {
     const Icon =
       movement.kind === 'transaction'
@@ -575,12 +641,14 @@ export function AccountsScreen({
     if (movement.kind === 'transaction' && movement.tx) {
       const category = resolveCategoryForTransaction(movement.tx, settings.customCategories)
       title = category.label
-      subtitle = [movement.note, accountName(movement.accountId)].filter(Boolean).join(' · ')
+      subtitle = [movement.note, accountName(movement.accountId, settings.customAccounts)]
+        .filter(Boolean)
+        .join(' · ')
       amountText = signedAmount(movement.amount, movement.currency)
       amountClass = movement.amount >= 0 ? 'is-income' : 'is-expense'
     } else if (movement.kind === 'transfer' && movement.transfer) {
-      const from = accountName(movement.transfer.fromAccountId)
-      const to = accountName(movement.transfer.toAccountId)
+      const from = accountName(movement.transfer.fromAccountId, settings.customAccounts)
+      const to = accountName(movement.transfer.toAccountId, settings.customAccounts)
       title = `Transferencia ${from} → ${to}`
       subtitle = movement.note
       if (historyFilter === 'ALL') {
@@ -595,7 +663,9 @@ export function AccountsScreen({
       }
     } else if (movement.kind === 'adjustment' && movement.adjustment) {
       title = 'Ajuste de saldo'
-      subtitle = [movement.note, accountName(movement.accountId)].filter(Boolean).join(' · ')
+      subtitle = [movement.note, accountName(movement.accountId, settings.customAccounts)]
+        .filter(Boolean)
+        .join(' · ')
       amountText = signedAmount(movement.amount, movement.currency)
       amountClass = movement.amount >= 0 ? 'is-income' : 'is-expense'
     }
@@ -693,7 +763,7 @@ export function AccountsScreen({
             <div>
               <span>En cuentas</span>
               <strong>{formatCurrency(totals.accountsDisplay, displayCurrency)}</strong>
-              <small>Nu, Nequi, Daviplata, Banco y Otro</small>
+              <small>Tus cuentas digitales</small>
             </div>
           </div>
         </div>
@@ -705,14 +775,22 @@ export function AccountsScreen({
                 Cuentas y plataformas
               </h2>
               <p className="card-sub">
-                Cada cuenta muestra su saldo real. Mueve dinero entre ellas o ajusta el saldo
-                cuando quieras.
+                Cada cuenta muestra su saldo real. Crea tus propias cuentas, mueve dinero entre
+                ellas o ajusta el saldo cuando quieras.
               </p>
             </div>
+            <button
+              type="button"
+              className="btn btn-soft btn-sm"
+              onClick={() => setAccountSheet({ key: nextSheetKey() })}
+            >
+              <Plus size={15} aria-hidden="true" />
+              Nueva cuenta
+            </button>
           </div>
 
           <div className="account-card-list">
-            {ACCOUNTS.map((account) => {
+            {accounts.map((account) => {
               const Icon = account.icon
               const nonzero = CURRENCY_CODES.filter(
                 (code) => balances[account.id][code] !== 0,
@@ -785,6 +863,39 @@ export function AccountsScreen({
                       <SlidersHorizontal size={15} aria-hidden="true" />
                       Ajustar saldo
                     </button>
+                    {account.custom ? (
+                      <>
+                        <span className="account-card-spacer" />
+                        <button
+                          type="button"
+                          className="mini-icon-btn"
+                          onClick={() => {
+                            const custom = settings.customAccounts.find(
+                              (item) => item.id === account.id,
+                            )
+                            if (custom) {
+                              setAccountSheet({ initial: custom, key: nextSheetKey() })
+                            }
+                          }}
+                          aria-label={`Editar cuenta ${account.name}`}
+                        >
+                          <Pencil size={16} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          className="mini-icon-btn is-danger"
+                          onClick={() => {
+                            const custom = settings.customAccounts.find(
+                              (item) => item.id === account.id,
+                            )
+                            if (custom) setDeleteTarget(custom)
+                          }}
+                          aria-label={`Eliminar cuenta ${account.name}`}
+                        >
+                          <Trash2 size={16} aria-hidden="true" />
+                        </button>
+                      </>
+                    ) : null}
                   </div>
                 </article>
               )
@@ -821,7 +932,7 @@ export function AccountsScreen({
                 }
               >
                 <option value="ALL">Todas las cuentas</option>
-                {ACCOUNTS.map((account) => (
+                {accounts.map((account) => (
                   <option key={account.id} value={account.id}>
                     {account.name}
                   </option>
@@ -851,6 +962,7 @@ export function AccountsScreen({
         <TransferSheet
           key={transferSheet.key}
           balances={balances}
+          customAccounts={settings.customAccounts}
           initialFrom={transferSheet.fromAccountId}
           onSubmit={handleTransferSubmit}
           onClose={() => setTransferSheet(null)}
@@ -862,8 +974,37 @@ export function AccountsScreen({
           key={adjustSheet.key}
           accountId={adjustSheet.accountId}
           balances={balances}
+          customAccounts={settings.customAccounts}
           onSubmit={handleAdjustSubmit}
           onClose={() => setAdjustSheet(null)}
+        />
+      ) : null}
+
+      {accountSheet ? (
+        <AccountSheet
+          key={accountSheet.key}
+          initial={accountSheet.initial}
+          onSubmit={handleAccountSubmit}
+          onClose={() => setAccountSheet(null)}
+        />
+      ) : null}
+
+      {deleteTarget ? (
+        <ConfirmDialog
+          title="¿Eliminar esta cuenta?"
+          icon={Trash2}
+          tone="danger"
+          confirmLabel="Eliminar cuenta"
+          busy={deleting}
+          onClose={() => setDeleteTarget(null)}
+          onConfirm={confirmDelete}
+          message={
+            <p>
+              Se eliminará la cuenta <strong>“{deleteTarget.name}”</strong>. Sus movimientos,
+              transferencias y ajustes se moverán a <strong>“Otro”</strong>. Esta acción no se
+              puede deshacer.
+            </p>
+          }
         />
       ) : null}
     </div>

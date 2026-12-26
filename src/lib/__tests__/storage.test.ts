@@ -43,6 +43,7 @@ const TX_A: Transaction = {
   category: 'uber_viajes',
   description: 'Turno',
   paymentMethod: 'transferencia',
+  accountId: 'banco',
   source: 'uber',
   createdAt: '2026-12-23T15:00:00.000Z',
   updatedAt: '2026-12-23T15:00:00.000Z',
@@ -57,6 +58,7 @@ const TX_B: Transaction = {
   category: 'gasolina',
   description: 'Tanqueada',
   paymentMethod: 'efectivo',
+  accountId: 'cash',
   scope: 'work',
   createdAt: '2026-12-23T15:05:00.000Z',
   updatedAt: '2026-12-23T15:05:00.000Z',
@@ -79,6 +81,7 @@ const SETTINGS: Settings = {
   accountAdjustments: [
     { id: 'adj_1', accountId: 'cash', amount: 200000, currency: 'COP', date: '2026-12-01', note: 'Saldo inicial', createdAt: '2026-12-01T12:00:00.000Z' },
   ],
+  customAccounts: [],
 }
 
 function deleteDb(): Promise<void> {
@@ -174,6 +177,7 @@ describe('almacenamiento local', () => {
       exchangeRatesSource: null,
       accountTransfers: [],
       accountAdjustments: [],
+      customAccounts: [],
     })
     expect(loaded.recovered).toBe(false)
   })
@@ -191,6 +195,7 @@ describe('almacenamiento local', () => {
       exchangeRatesSource: null,
       accountTransfers: [],
       accountAdjustments: [],
+      customAccounts: [],
     })
     await __resetStorageForTests()
     const loaded = await loadSnapshot()
