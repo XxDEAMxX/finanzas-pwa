@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import type {
   CustomCategory,
+  ExchangeRates,
   Settings,
   StorageInfo,
   ThemeName,
@@ -31,6 +32,7 @@ import { formatNumber, normalizeText, pluralize } from '../lib/format'
 import { CATEGORIES, getCustomIcon } from '../lib/categories'
 import { hexToRgba } from '../lib/color'
 import { CategorySheet } from '../components/CategorySheet'
+import { ConverterCard } from '../components/ConverterCard'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { AmountInput } from '../components/AmountInput'
 
@@ -39,6 +41,10 @@ interface SettingsScreenProps {
   settings: Settings
   storage: StorageInfo
   exporting: boolean
+  online: boolean
+  ratesRefreshing: boolean
+  onRefreshRates: () => Promise<boolean>
+  onUpdateRates: (rates: ExchangeRates) => Promise<boolean>
   onSaveSettings: (next: Settings) => Promise<void>
   onThemeChange: (theme: ThemeName) => Promise<void> | void
   onAddCategory: (category: Omit<CustomCategory, 'id'>) => Promise<boolean>
@@ -50,7 +56,7 @@ interface SettingsScreenProps {
   onClearAll: () => void
 }
 
-const EXCEL_SHEETS = ['Resumen', 'Movimientos', 'Uber', 'Mensual', 'Categorías']
+const EXCEL_SHEETS = ['Resumen', 'Movimientos', 'Uber', 'Mensual', 'Categorías', 'Monedas']
 
 const THEME_OPTIONS: { id: ThemeName; label: string }[] = [
   { id: 'light', label: 'Claro' },
@@ -63,6 +69,10 @@ export function SettingsScreen({
   settings,
   storage,
   exporting,
+  online,
+  ratesRefreshing,
+  onRefreshRates,
+  onUpdateRates,
   onSaveSettings,
   onThemeChange,
   onAddCategory,
@@ -109,8 +119,6 @@ export function SettingsScreen({
     exchangeRates: settings.exchangeRates,
     exchangeRatesUpdatedAt: settings.exchangeRatesUpdatedAt,
     exchangeRatesSource: settings.exchangeRatesSource,
-    savingsAccounts: settings.savingsAccounts,
-    savingsMovements: settings.savingsMovements,
   }
   const dirty =
     normalized.userName !== settings.userName ||
@@ -435,6 +443,15 @@ export function SettingsScreen({
           </p>
         </section>
 
+        {/* Convertidor de monedas */}
+        <ConverterCard
+          settings={settings}
+          online={online}
+          ratesRefreshing={ratesRefreshing}
+          onRefreshRates={onRefreshRates}
+          onUpdateRates={onUpdateRates}
+        />
+
         {/* Exportar a Excel */}
         <section className="export-card" aria-labelledby="export-title">
           <div className="export-head">
@@ -444,7 +461,7 @@ export function SettingsScreen({
             <div>
               <h2 id="export-title">Exporta todo a Excel</h2>
               <p>
-                Descarga un archivo .xlsx real, con estilos, filtros y cinco hojas listas para
+                Descarga un archivo .xlsx real, con estilos, filtros y seis hojas listas para
                 revisar o compartir con tu contador.
               </p>
             </div>
@@ -658,7 +675,7 @@ export function SettingsScreen({
         </section>
 
         <footer className="settings-footer">
-          <span>Ruta 1.6.0</span>
+          <span>Ruta 1.8.0</span>
           <span aria-hidden="true">·</span>
           <span>Hecho para tu día a día</span>
         </footer>

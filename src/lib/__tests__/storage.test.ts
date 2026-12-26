@@ -73,12 +73,6 @@ const SETTINGS: Settings = {
   exchangeRates: { usdCop: 4050, cadCop: 2950 },
   exchangeRatesUpdatedAt: '2026-12-26T12:00:00.000Z',
   exchangeRatesSource: 'open.er-api.com',
-  savingsAccounts: [
-    { id: 'acc_usd', name: 'Ahorro USD', currency: 'USD', initialBalance: 100, createdAt: '2026-12-01T12:00:00.000Z' },
-  ],
-  savingsMovements: [
-    { id: 'mov_1', accountId: 'acc_usd', type: 'deposit', amount: 25.5, date: '2026-12-02', note: '', createdAt: '2026-12-02T12:00:00.000Z' },
-  ],
 }
 
 function deleteDb(): Promise<void> {
@@ -172,8 +166,6 @@ describe('almacenamiento local', () => {
       exchangeRates: { usdCop: 4000, cadCop: 2900 },
       exchangeRatesUpdatedAt: null,
       exchangeRatesSource: null,
-      savingsAccounts: [],
-      savingsMovements: [],
     })
     expect(loaded.recovered).toBe(false)
   })
@@ -189,8 +181,6 @@ describe('almacenamiento local', () => {
       exchangeRates: { usdCop: 4000, cadCop: 2900 },
       exchangeRatesUpdatedAt: null,
       exchangeRatesSource: null,
-      savingsAccounts: [],
-      savingsMovements: [],
     })
     await __resetStorageForTests()
     const loaded = await loadSnapshot()

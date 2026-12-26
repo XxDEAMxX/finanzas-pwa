@@ -37,8 +37,6 @@ describe('normalizeSettings', () => {
       exchangeRates: { usdCop: 4000, cadCop: 2900 },
       exchangeRatesUpdatedAt: null,
       exchangeRatesSource: null,
-      savingsAccounts: [],
-      savingsMovements: [],
     })
   })
 
@@ -76,7 +74,7 @@ describe('normalizeSettings', () => {
   })
 })
 
-describe('monedas y ahorros', () => {
+describe('monedas y tasas', () => {
   it('normaliza tasas de cambio y descarta valores inválidos', () => {
     expect(normalizeSettings({ exchangeRates: { usdCop: '4150.5', cadCop: 0 } }).exchangeRates).toEqual({
       usdCop: 4150.5,
@@ -106,29 +104,17 @@ describe('monedas y ahorros', () => {
     expect(invalid.exchangeRatesSource).toBeNull()
   })
 
-  it('normaliza cuentas de ahorro y sus movimientos', () => {
+  it('ignora los datos del antiguo módulo de Ahorros en copias viejas', () => {
     const settings = normalizeSettings({
       savingsAccounts: [
-        { id: 'acc_usd', name: '  Ahorro USD  ', currency: 'USD', initialBalance: 100.456, createdAt: '2026-12-01T12:00:00.000Z' },
-        { id: 'acc_cad', name: 'Ahorro CAD', currency: 'CAD', initialBalance: '250.5' },
-        { id: 'acc_bad', name: 'Mal', currency: 'EUR', initialBalance: 10 },
-        { id: 'acc_usd', name: 'Duplicada', currency: 'USD', initialBalance: 1 },
-        { name: 'Sin moneda', initialBalance: 1 },
+        { id: 'acc_usd', name: 'Ahorro USD', currency: 'USD', initialBalance: 100, createdAt: '2026-12-01T12:00:00.000Z' },
       ],
       savingsMovements: [
-        { id: 'mov_1', accountId: 'acc_usd', type: 'deposit', amount: 50.255, date: '2026-12-02', note: '  Abono  ' },
-        { id: 'mov_2', accountId: 'acc_cad', type: 'withdrawal', amount: 25, date: '2026-12-03' },
-        { id: 'mov_3', accountId: 'acc_usd', type: 'deposit', amount: 10, date: '2026-02-31' },
-        { id: 'mov_4', accountId: 'acc_inexistente', type: 'deposit', amount: 10, date: '2026-12-02' },
-        { id: 'mov_5', accountId: 'acc_usd', type: 'otro', amount: 10, date: '2026-12-02' },
+        { id: 'mov_1', accountId: 'acc_usd', type: 'deposit', amount: 25, date: '2026-12-02', note: '', createdAt: '2026-12-02T12:00:00.000Z' },
       ],
     })
-    expect(settings.savingsAccounts).toHaveLength(2)
-    expect(settings.savingsAccounts[0]).toMatchObject({ id: 'acc_usd', name: 'Ahorro USD', currency: 'USD', initialBalance: 100.46 })
-    expect(settings.savingsAccounts[1]).toMatchObject({ id: 'acc_cad', name: 'Ahorro CAD', currency: 'CAD', initialBalance: 250.5 })
-    expect(settings.savingsMovements).toHaveLength(2)
-    expect(settings.savingsMovements[0]).toMatchObject({ id: 'mov_1', accountId: 'acc_usd', type: 'deposit', amount: 50.26, note: 'Abono' })
-    expect(settings.savingsMovements[1]).toMatchObject({ id: 'mov_2', accountId: 'acc_cad', type: 'withdrawal', amount: 25 })
+    expect('savingsAccounts' in settings).toBe(false)
+    expect('savingsMovements' in settings).toBe(false)
   })
 
   it('normaliza la moneda de los movimientos y admite centavos en USD/CAD', () => {
@@ -249,12 +235,6 @@ describe('copias de seguridad', () => {
     exchangeRates: { usdCop: 4100, cadCop: 3000 },
     exchangeRatesUpdatedAt: '2026-12-26T12:00:00.000Z',
     exchangeRatesSource: 'open.er-api.com',
-    savingsAccounts: [
-      { id: 'acc_usd', name: 'Ahorro USD', currency: 'USD' as const, initialBalance: 100, createdAt: '2026-12-01T12:00:00.000Z' },
-    ],
-    savingsMovements: [
-      { id: 'mov_1', accountId: 'acc_usd', type: 'deposit' as const, amount: 50.25, date: '2026-12-02', note: 'Abono', createdAt: '2026-12-02T12:00:00.000Z' },
-    ],
   }
 
   it('crea y lee una copia válida', () => {

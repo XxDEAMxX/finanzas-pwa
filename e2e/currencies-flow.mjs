@@ -86,37 +86,9 @@ const closeToast = async () => {
     await page.waitForTimeout(120);
   }
 };
-const goSavings = async () => {
-  await gotoTab(page, 'Ahorros');
-  await page.waitForSelector('.savings-hero');
-};
-const openNewAccount = async () => {
-  await page.getByRole('button', { name: /Nueva cuenta|Crear cuenta/ }).first().click();
-  await page.waitForSelector('.account-sheet');
-  await page.waitForTimeout(150);
-};
-const createAccount = async (name, currency, initial) => {
-  await openNewAccount();
-  await page.locator('.account-sheet input[maxlength="32"]').fill(name);
-  await page.locator('.account-sheet .seg-btn', { hasText: currency }).click();
-  if (initial) await page.locator('.account-sheet .amount-input input').fill(String(initial));
-  await page.locator('.account-sheet button[type="submit"]').click();
-  await page.waitForSelector('.account-sheet', { state: 'detached', timeout: 6000 });
-  await waitText('.toast-text', `Cuenta “${name}” creada`);
-  await closeToast();
-};
-const openMovement = async (accountName, action) => {
-  const card = page.locator('.savings-account').filter({ hasText: accountName }).first();
-  await card.getByRole('button', { name: action }).click();
-  await page.waitForSelector('.savings-movement-sheet');
-  await page.waitForTimeout(150);
-};
-const submitMovement = async (amount, note = '') => {
-  await page.locator('.savings-movement-sheet .amount-input input').fill(String(amount));
-  if (note) await page.locator('.savings-movement-sheet input[maxlength="120"]').fill(note);
-  await page.locator('.savings-movement-sheet button[type="submit"]').click();
-  await page.waitForSelector('.savings-movement-sheet', { state: 'detached', timeout: 6000 });
-  await closeToast();
+const goSettings = async () => {
+  await gotoTab(page, 'Ajustes');
+  await page.waitForSelector('.converter-card');
 };
 const addTx = async ({ kind, currency, amount, category, description, date }) => {
   await page.locator('.fab').click();
@@ -144,59 +116,20 @@ const initialBackup = await waitForRates(4000, 2900);
 assert.equal(initialBackup.settings.exchangeRatesSource, 'open.er-api.com');
 assert.ok(initialBackup.settings.exchangeRatesUpdatedAt, 'fecha de actualización guardada');
 
-// 1. Ahorros: estado vacío y totales en cero
-await goSavings();
-assert.ok((await text('.savings-hero')).includes('$ 0'), 'total general inicial en 0');
-assert.equal(await page.locator('.savings-currency-tile').count(), 3, 'tres divisas: COP, USD y CAD');
-assert.ok((await text('.savings-empty')).includes('Aún no tienes cuentas de ahorro'));
-await page.screenshot({ path: `${SHOTS}/savings-empty.png` });
+// 1. El módulo de Ahorros ya no existe: sin pestaña ni pantalla de ahorros
+assert.equal(await page.locator('.bottom-nav .bnav-item', { hasText: 'Ahorros' }).count(), 0, 'sin pestaña Ahorros en navegación inferior');
+assert.equal(await page.locator('.side-nav-item', { hasText: 'Ahorros' }).count(), 0, 'sin Ahorros en barra lateral');
+assert.equal(await page.locator('.savings-hero, .savings-account').count(), 0, 'sin UI de ahorros');
 
-// 2. Crear cuentas en las tres divisas
-await createAccount('Ahorro USD', 'USD', '100');
-await createAccount('Ahorro CAD', 'CAD', '50');
-await createAccount('Ahorro COP', 'COP', '500000');
-assert.equal(await page.locator('.savings-account').count(), 3, 'tres cuentas creadas');
-let hero = await text('.savings-hero');
-// 500.000 + 100*4000 + 50*2900 = 1.045.000
-assert.ok(hero.includes('$ 1.045.000'), 'total general inicial: ' + hero);
-assert.ok(hero.includes('$ 500.000') && hero.includes('US$ 100,00') && hero.includes('CA$ 50,00'), 'totales por divisa: ' + hero);
-
-// 3. Abonar y retirar en cada divisa
-await openMovement('Ahorro USD', 'Abonar');
-await submitMovement('25,50', 'Ahorro quincena');
-await openMovement('Ahorro CAD', 'Retirar');
-await submitMovement('10', 'Retiro');
-await openMovement('Ahorro COP', 'Abonar');
-await submitMovement('100000', 'Ahorro extra');
-hero = await text('.savings-hero');
-// 600.000 + 125,50*4000 + 40*2900 = 600.000 + 502.000 + 116.000 = 1.218.000
-assert.ok(hero.includes('$ 1.218.000'), 'total general tras movimientos: ' + hero);
-assert.ok(hero.includes('$ 600.000') && hero.includes('US$ 125,50') && hero.includes('CA$ 40,00'), 'totales por divisa tras movimientos: ' + hero);
-const usdCard = await text('.savings-account:has-text("Ahorro USD")');
-assert.ok(usdCard.includes('US$ 125,50'), 'saldo cuenta USD: ' + usdCard);
-const cadCard = await text('.savings-account:has-text("Ahorro CAD")');
-assert.ok(cadCard.includes('CA$ 40,00'), 'saldo cuenta CAD: ' + cadCard);
-await page.evaluate(() => window.scrollTo(0, 0));
-await page.waitForTimeout(200);
-await page.screenshot({ path: `${SHOTS}/savings-top.png` });
-await page.evaluate(() => window.scrollTo(0, 520));
-await page.waitForTimeout(200);
-await page.screenshot({ path: `${SHOTS}/savings-accounts.png` });
-
-// 4. Ver el total general en otra divisa
-await page.locator('.savings-display-btn', { hasText: 'USD' }).click();
-await page.waitForTimeout(150);
-hero = await text('.savings-hero');
-assert.ok(hero.includes('US$ 304,50'), 'total general en USD: ' + hero);
-await page.locator('.savings-display-btn', { hasText: 'CAD' }).click();
-await page.waitForTimeout(150);
-hero = await text('.savings-hero');
-assert.ok(hero.includes('CA$ 420,00'), 'total general en CAD: ' + hero);
-await page.locator('.savings-display-btn', { hasText: 'COP' }).click();
-await page.waitForTimeout(150);
-
-// 5. Convertidor
+// 2. Convertidor en Ajustes: 100 USD = 400.000 COP con tasas públicas
+await goSettings();
 assert.ok((await text('.converter-result')).includes('$ 400.000'), '100 USD = 400.000 COP');
+let ratesLine = await text('.converter-rates-line');
+assert.ok(ratesLine.includes('$ 4.000') && ratesLine.includes('$ 2.900'), 'tasas visibles: ' + ratesLine);
+assert.ok((await text('.rates-status')).includes('open.er-api.com'), 'muestra la fuente pública: ' + (await text('.rates-status')));
+await page.screenshot({ path: `${SHOTS}/settings-converter.png` });
+
+// 3. Convertir entre las tres monedas e invertir
 await page.locator('#converter-to').selectOption('CAD');
 await page.waitForTimeout(150);
 assert.ok((await text('.converter-result')).includes('CA$ 137,93'), '100 USD = 137,93 CAD: ' + (await text('.converter-result')));
@@ -209,8 +142,8 @@ await page.locator('#converter-amount-input').fill('400000');
 await page.waitForTimeout(150);
 assert.ok((await text('.converter-result')).includes('US$ 100,00'), '400.000 COP = 100 USD: ' + (await text('.converter-result')));
 
-// 6. Editar tasas de cambio
-await page.getByRole('button', { name: /Editar tasas/ }).click();
+// 4. Editar tasas de cambio manualmente
+await page.locator('.converter-edit-rates').click();
 await page.waitForSelector('.rates-sheet');
 const rateInputs = page.locator('.rates-sheet .amount-input input');
 await rateInputs.nth(0).fill('4100');
@@ -219,18 +152,15 @@ await page.locator('.rates-sheet button[type="submit"]').click();
 await page.waitForSelector('.rates-sheet', { state: 'detached', timeout: 6000 });
 await waitText('.toast-text', 'Tasas de cambio guardadas');
 await closeToast();
-// 600.000 + 125,50*4100 + 40*3000 = 600.000 + 514.550 + 120.000 = 1.234.550
-hero = await text('.savings-hero');
-assert.ok(hero.includes('$ 1.234.550'), 'total general con nuevas tasas: ' + hero);
-assert.ok((await text('.converter-rates-line')).includes('$ 4.100') && (await text('.converter-rates-line')).includes('$ 3.000'), 'tasas visibles actualizadas');
+ratesLine = await text('.converter-rates-line');
+assert.ok(ratesLine.includes('$ 4.100') && ratesLine.includes('$ 3.000'), 'tasas manuales visibles: ' + ratesLine);
 let backup = await stored();
 assert.deepEqual(backup.settings.exchangeRates, { usdCop: 4100, cadCop: 3000 });
 assert.equal(backup.settings.exchangeRatesSource, 'manual');
-assert.equal(backup.settings.savingsAccounts.length, 3);
-assert.equal(backup.settings.savingsMovements.length, 3);
-await page.screenshot({ path: `${SHOTS}/savings-converter.png` });
+assert.equal(backup.settings.savingsAccounts, undefined, 'sin cuentas de ahorro en el respaldo');
+assert.equal(backup.settings.savingsMovements, undefined, 'sin movimientos de ahorro en el respaldo');
 
-// 7. Movimientos en USD y CAD, finanzas separadas por moneda
+// 5. Movimientos en USD y CAD, finanzas separadas por moneda
 await addTx({ kind: 'income', currency: 'USD', amount: '200', category: 'Salario', description: 'Pago en dólares', date: '2026-12-26' });
 await gotoTab(page, 'Inicio');
 await waitText('.hero-month', 'USD');
@@ -280,11 +210,10 @@ await page.waitForTimeout(300);
 kpis = await text('.kpi-grid');
 assert.ok(kpis.includes('CA$ 40,50'), 'KPI gastos CAD: ' + kpis);
 
-// 8. Respaldo JSON incluye monedas, cuentas y movimientos con su divisa
+// 6. Respaldo JSON incluye monedas y tasas, sin datos de ahorros
 backup = await stored();
 assert.equal(backup.settings.exchangeRates.usdCop, 4100);
-assert.equal(backup.settings.savingsAccounts.length, 3);
-assert.equal(backup.settings.savingsMovements.length, 3);
+assert.equal(backup.settings.exchangeRatesSource, 'manual');
 const usdTx = backup.transactions.find((t) => t.description === 'Pago en dólares');
 const cadTx = backup.transactions.find((t) => t.description === 'Cena en Canadá');
 assert.equal(usdTx.currency, 'USD');
@@ -292,8 +221,8 @@ assert.equal(usdTx.amount, 200);
 assert.equal(cadTx.currency, 'CAD');
 assert.equal(cadTx.amount, 40.5);
 
-// 9. Excel: hoja de monedas y ahorros + movimientos con divisa
-await gotoTab(page, 'Ajustes');
+// 7. Excel: 6 hojas con Monedas (tasas y totales por moneda) y Movimientos con divisa
+await goSettings();
 await page.getByRole('button', { name: /Exportar a Excel/i }).click();
 await page.waitForSelector('.export-ready-sheet', { timeout: 15000 });
 const [xlsxDownload] = await Promise.all([
@@ -306,7 +235,7 @@ await page.locator('.export-ready-sheet .icon-btn').click();
 await page.waitForSelector('.export-ready-sheet', { state: 'detached' });
 const wb = new ExcelJS.Workbook();
 await wb.xlsx.readFile(xlsxPath);
-assert.deepEqual(wb.worksheets.map((w) => w.name), ['Resumen', 'Movimientos', 'Uber', 'Mensual', 'Categorías', 'Monedas y ahorros']);
+assert.deepEqual(wb.worksheets.map((w) => w.name), ['Resumen', 'Movimientos', 'Uber', 'Mensual', 'Categorías', 'Monedas']);
 const sheetText = (ws) => {
   const parts = [];
   for (let r = 1; r <= ws.rowCount; r++) for (let c = 1; c <= ws.columnCount; c++) {
@@ -315,10 +244,11 @@ const sheetText = (ws) => {
   }
   return parts.join(' | ');
 };
-const monedasText = sheetText(wb.getWorksheet('Monedas y ahorros'));
-for (const expected of ['Ahorro USD', 'Ahorro CAD', 'Ahorro COP', 'TOTAL GENERAL (en COP)', 'USD · Dólar americano', 'CAD · Dólar canadiense']) {
+const monedasText = sheetText(wb.getWorksheet('Monedas'));
+for (const expected of ['USD · Dólar americano', 'CAD · Dólar canadiense', 'COP · Peso colombiano', 'TOTAL GENERAL (en COP)']) {
   assert.ok(monedasText.includes(expected), `hoja Monedas debe incluir "${expected}"`);
 }
+assert.ok(!monedasText.includes('Ahorro'), 'la hoja Monedas no incluye ahorros');
 const movSheet = wb.getWorksheet('Movimientos');
 const movFlat = [];
 for (let r = 1; r <= movSheet.rowCount; r++) for (let c = 1; c <= 10; c++) {
@@ -329,53 +259,36 @@ assert.ok(movFlat.includes('USD') && movFlat.includes('CAD'), 'Movimientos inclu
 assert.ok(movFlat.includes(200) && movFlat.includes(40.5), 'Movimientos conserva montos nativos');
 assert.ok(movFlat.some((v) => typeof v === 'string' && v.startsWith('TOTAL USD')), 'total separado USD');
 assert.ok(movFlat.some((v) => typeof v === 'string' && v.startsWith('TOTAL CAD')), 'total separado CAD');
+const resumen = wb.getWorksheet('Resumen');
+assert.equal(resumen.getCell('B7').value, 200 * 4100, 'Resumen convierte ingresos USD a COP');
+assert.equal(resumen.getCell('B8').value, Math.round(40.5 * 3000), 'Resumen convierte gastos CAD a COP');
 
-// 10. Persistencia tras recargar
+// 8. Persistencia tras recargar
 await page.reload({ waitUntil: 'networkidle' });
 await page.waitForSelector('.screen');
-await goSavings();
-hero = await text('.savings-hero');
-assert.ok(hero.includes('$ 1.234.550'), 'total general persiste tras recargar: ' + hero);
-assert.equal(await page.locator('.savings-account').count(), 3, 'cuentas persisten tras recargar');
-assert.ok((await text('.converter-rates-line')).includes('$ 4.100'), 'tasas persisten tras recargar');
+assert.equal(await page.locator('.bottom-nav .bnav-item', { hasText: 'Ahorros' }).count(), 0, 'sin Ahorros tras recargar');
+await goSettings();
+ratesLine = await text('.converter-rates-line');
+assert.ok(ratesLine.includes('$ 4.100') && ratesLine.includes('$ 3.000'), 'tasas persisten tras recargar: ' + ratesLine);
+assert.ok((await text('.rates-status')).includes('editadas manualmente'), 'estado manual persiste: ' + (await text('.rates-status')));
 
-// 11. Eliminar una cuenta con confirmación
-await page.getByRole('button', { name: 'Eliminar cuenta Ahorro CAD' }).click();
-await page.waitForSelector('.confirm-dialog');
-const confirmText = await text('.confirm-dialog');
-assert.ok(confirmText.includes('Ahorro CAD') && confirmText.includes('CA$ 40,00'), 'confirmación de borrado: ' + confirmText);
-await page.locator('.confirm-dialog').getByRole('button', { name: 'Eliminar cuenta' }).click();
-await page.waitForSelector('.confirm-dialog', { state: 'detached' });
-await waitText('.toast-text', 'Cuenta “Ahorro CAD” eliminada');
-await closeToast();
-assert.equal(await page.locator('.savings-account').count(), 2, 'cuenta eliminada');
-// 600.000 + 125,50*4100 = 1.114.550
-hero = await text('.savings-hero');
-assert.ok(hero.includes('$ 1.114.550'), 'total general tras eliminar cuenta: ' + hero);
-backup = await stored();
-assert.equal(backup.settings.savingsAccounts.length, 2);
-assert.equal(backup.settings.savingsMovements.filter((m) => m.accountId === 'acc_cad').length, 0);
-
-// 12. Actualizar tasas desde la fuente pública
+// 9. Actualizar tasas desde la fuente pública
 mockRates = { cop: 4200, cad: 1.4 }; // 1 USD = 4200 COP; 1 CAD = 3000 COP
-await page.getByRole('button', { name: /Actualizar/ }).click();
+await page.locator('.converter-refresh').click();
 await waitText('.toast-text', 'Tasas de cambio actualizadas');
 await closeToast();
 const updatedBackup = await waitForRates(4200, 3000);
 assert.equal(updatedBackup.settings.exchangeRatesSource, 'open.er-api.com');
-const ratesLine = await text('.converter-rates-line');
+ratesLine = await text('.converter-rates-line');
 assert.ok(ratesLine.includes('$ 4.200') && ratesLine.includes('$ 3.000'), 'tasas públicas visibles: ' + ratesLine);
-// 600.000 + 125,50*4200 = 1.127.100
-hero = await text('.savings-hero');
-assert.ok(hero.includes('$ 1.127.100'), 'total general con tasas públicas: ' + hero);
 assert.ok((await text('.rates-status')).includes('open.er-api.com'), 'muestra la fuente pública: ' + (await text('.rates-status')));
-await page.screenshot({ path: `${SHOTS}/savings-rates-auto.png` });
+await page.screenshot({ path: `${SHOTS}/settings-rates-auto.png` });
 
-// 13. Sin conexión: se mantienen las últimas tasas guardadas
+// 10. Sin conexión: se mantienen las últimas tasas guardadas
 await context.setOffline(true);
 await page.waitForTimeout(350);
 assert.ok((await text('.rates-status')).includes('Sin conexión'), 'estado sin conexión: ' + (await text('.rates-status')));
-await page.getByRole('button', { name: /Actualizar/ }).click();
+await page.locator('.converter-refresh').click();
 await waitText('.toast-text', 'Sin conexión: se mantienen las últimas tasas guardadas.');
 await closeToast();
 const offlineBackup = await stored();

@@ -12,8 +12,6 @@ const SETTINGS: Settings = {
   exchangeRates: { usdCop: 4000, cadCop: 2900 },
   exchangeRatesUpdatedAt: null,
   exchangeRatesSource: null,
-  savingsAccounts: [],
-  savingsMovements: [],
 }
 
 const TXS: Transaction[] = [
@@ -81,7 +79,7 @@ describe('reporte Excel', () => {
   it('genera un .xlsx con las 6 hojas esperadas y metadatos', async () => {
     const wb = await roundTrip(TXS)
     expect(wb.worksheets.map((w) => w.name)).toEqual([...EXCEL_SHEETS])
-    expect(EXCEL_SHEETS).toEqual(['Resumen', 'Movimientos', 'Uber', 'Mensual', 'Categorías', 'Monedas y ahorros'])
+    expect(EXCEL_SHEETS).toEqual(['Resumen', 'Movimientos', 'Uber', 'Mensual', 'Categorías', 'Monedas'])
     expect(wb.title).toBe('Reporte financiero Ruta')
     expect(wb.creator).toContain('Ruta')
     expect(XLSX_MIME).toContain('spreadsheetml')
@@ -224,19 +222,10 @@ describe('reporte Excel', () => {
     expect(ws.autoFilter).toBe(`A4:G${ws.rowCount}`)
   })
 
-  it('Monedas y ahorros: totales por moneda, tasas, cuentas y total general', async () => {
+  it('Monedas: tasas, totales por moneda y total general convertido', async () => {
     const settings: Settings = {
       ...SETTINGS,
       exchangeRates: { usdCop: 4000, cadCop: 3000 },
-      savingsAccounts: [
-        { id: 'acc_usd', name: 'Ahorro USD', currency: 'USD', initialBalance: 100, createdAt: '2026-12-01T12:00:00.000Z' },
-        { id: 'acc_cad', name: 'Ahorro CAD', currency: 'CAD', initialBalance: 50, createdAt: '2026-12-01T12:00:00.000Z' },
-        { id: 'acc_cop', name: 'Ahorro COP', currency: 'COP', initialBalance: 500000, createdAt: '2026-12-01T12:00:00.000Z' },
-      ],
-      savingsMovements: [
-        { id: 'mov_1', accountId: 'acc_usd', type: 'deposit', amount: 25.5, date: '2026-12-02', note: '', createdAt: '2026-12-02T12:00:00.000Z' },
-        { id: 'mov_2', accountId: 'acc_cad', type: 'withdrawal', amount: 10, date: '2026-12-03', note: '', createdAt: '2026-12-03T12:00:00.000Z' },
-      ],
     }
     const mixed: Transaction[] = [
       ...TXS,
@@ -252,8 +241,8 @@ describe('reporte Excel', () => {
       },
     ]
     const wb = await roundTrip(mixed, settings)
-    const ws = wb.getWorksheet('Monedas y ahorros')!
-    expect(ws.getCell('A1').value).toBe('Monedas y ahorros')
+    const ws = wb.getWorksheet('Monedas')!
+    expect(ws.getCell('A1').value).toBe('Monedas')
     const flat: unknown[] = []
     for (let r = 1; r <= ws.rowCount; r++) {
       for (let c = 1; c <= 7; c++) {
@@ -261,20 +250,26 @@ describe('reporte Excel', () => {
         if (v !== null && v !== undefined) flat.push(v)
       }
     }
-    expect(flat).toContain('Ahorro USD')
-    expect(flat).toContain('Ahorro CAD')
-    expect(flat).toContain('Ahorro COP')
-    // 100 + 25.5 = 125.5 USD; 50 - 10 = 40 CAD; 500000 COP
-    const usdRow = findRow(ws, 1, 'Ahorro USD')
-    expect(ws.getCell(usdRow, 6).value).toBe(125.5)
-    expect(ws.getCell(usdRow, 7).value).toBe(502000)
-    const cadRow = findRow(ws, 1, 'Ahorro CAD')
-    expect(ws.getCell(cadRow, 6).value).toBe(40)
-    expect(ws.getCell(cadRow, 7).value).toBe(120000)
-    // Total general: 500000 + 125.5*4000 + 40*3000 = 1.122.000
+    expect(flat).toContain('USD · Dólar americano')
+    expect(flat).toContain('CAD · Dólar canadiense')
+    expect(flat).toContain('COP · Peso colombiano')
+    expect(flat).toContain('TOTAL GENERAL (en COP)')
+    const usdRow = findRow(ws, 1, 'USD · Dólar americano')
+    expect(ws.getCell(usdRow, 2).value).toBe(100)
+    expect(ws.getCell(usdRow, 3).value).toBe(0)
+    expect(ws.getCell(usdRow, 4).value).toBe(100)
+    expect(ws.getCell(usdRow, 5).value).toBe(400000)
+    const cadRow = findRow(ws, 1, 'CAD · Dólar canadiense')
+    expect(ws.getCell(cadRow, 2).value).toBe(0)
+    expect(ws.getCell(cadRow, 3).value).toBe(40.5)
+    expect(ws.getCell(cadRow, 4).value).toBe(-40.5)
+    expect(ws.getCell(cadRow, 5).value).toBe(-121500)
+    const copRow = findRow(ws, 1, 'COP · Peso colombiano')
+    expect(ws.getCell(copRow, 4).value).toBe(382000)
+    // Total general: 382.000 + 100*4000 - 40.5*3000 = 660.500
     const totalRow = findRow(ws, 1, 'TOTAL GENERAL (en COP)')
     expect(totalRow).toBeGreaterThan(0)
-    expect(ws.getCell(totalRow, 4).value).toBe(1122000)
+    expect(ws.getCell(totalRow, 5).value).toBe(660500)
     // Movimientos: el total en COP incluye la conversión de USD y CAD
     const mov = wb.getWorksheet('Movimientos')!
     const movFlat: unknown[] = []
@@ -288,7 +283,7 @@ describe('reporte Excel', () => {
     expect(movFlat).toContain('CAD')
     expect(movFlat).toContain(100)
     expect(movFlat).toContain(40.5)
-    // Resumen convierte a COP: 2.048.000 + 100*4000 - 40.5*3000 = 2.326.500
+    // Resumen convierte a COP: 1.215.000 + 100*4000 = 1.615.000; gastos 833.000 + 40.5*3000 = 954.500
     const resumen = wb.getWorksheet('Resumen')!
     expect(resumen.getCell('B7').value).toBe(1215000 + 400000)
     expect(resumen.getCell('B8').value).toBe(833000 + 121500)

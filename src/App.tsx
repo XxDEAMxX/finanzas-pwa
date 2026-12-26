@@ -5,8 +5,6 @@ import type {
   CustomCategory,
   ExchangeRates,
   QuickAddKind,
-  SavingsAccount,
-  SavingsMovement,
   Settings,
   StorageInfo,
   Tab,
@@ -58,7 +56,6 @@ import { TransactionSheet } from './components/TransactionSheet'
 import { Dashboard } from './screens/Dashboard'
 import { Insights } from './screens/Insights'
 import { Movements } from './screens/Movements'
-import { SavingsScreen } from './screens/SavingsScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
 
 interface TxFormState {
@@ -440,93 +437,6 @@ export default function App() {
     [commit, showToast],
   )
 
-  const handleAddAccount = useCallback(
-    async (input: Omit<SavingsAccount, 'id' | 'createdAt'>): Promise<boolean> => {
-      const current = settingsRef.current
-      const account: SavingsAccount = {
-        ...input,
-        id: `acc_${newId()}`,
-        createdAt: new Date().toISOString(),
-      }
-      const res = await commit(txsRef.current, {
-        ...current,
-        savingsAccounts: [...current.savingsAccounts, account],
-      })
-      if (res.idbOk || res.localOk) {
-        showToast(`Cuenta “${account.name}” creada`)
-        return true
-      }
-      return false
-    },
-    [commit, showToast],
-  )
-
-  const handleRenameAccount = useCallback(
-    async (id: string, name: string): Promise<boolean> => {
-      const current = settingsRef.current
-      const clean = name.trim().slice(0, 40)
-      if (!clean) return false
-      const res = await commit(txsRef.current, {
-        ...current,
-        savingsAccounts: current.savingsAccounts.map((a) =>
-          a.id === id ? { ...a, name: clean } : a,
-        ),
-      })
-      if (res.idbOk || res.localOk) {
-        showToast('Cuenta actualizada')
-        return true
-      }
-      return false
-    },
-    [commit, showToast],
-  )
-
-  const handleDeleteAccount = useCallback(
-    async (id: string): Promise<boolean> => {
-      const current = settingsRef.current
-      const account = current.savingsAccounts.find((a) => a.id === id)
-      if (!account) return false
-      const res = await commit(txsRef.current, {
-        ...current,
-        savingsAccounts: current.savingsAccounts.filter((a) => a.id !== id),
-        savingsMovements: current.savingsMovements.filter((m) => m.accountId !== id),
-      })
-      if (res.idbOk || res.localOk) {
-        showToast(`Cuenta “${account.name}” eliminada`)
-        return true
-      }
-      return false
-    },
-    [commit, showToast],
-  )
-
-  const handleAddSavingsMovement = useCallback(
-    async (input: Omit<SavingsMovement, 'id' | 'createdAt'>): Promise<boolean> => {
-      const current = settingsRef.current
-      const account = current.savingsAccounts.find((a) => a.id === input.accountId)
-      if (!account) return false
-      const movement: SavingsMovement = {
-        ...input,
-        id: `mov_${newId()}`,
-        createdAt: new Date().toISOString(),
-      }
-      const res = await commit(txsRef.current, {
-        ...current,
-        savingsMovements: [...current.savingsMovements, movement],
-      })
-      if (res.idbOk || res.localOk) {
-        showToast(
-          movement.type === 'deposit'
-            ? `Abono registrado en “${account.name}”`
-            : `Retiro registrado en “${account.name}”`,
-        )
-        return true
-      }
-      return false
-    },
-    [commit, showToast],
-  )
-
   const handleUpdateRates = useCallback(
     async (rates: ExchangeRates): Promise<boolean> => {
       const current = settingsRef.current
@@ -610,9 +520,9 @@ export default function App() {
     if (stale) void refreshRates({ silent: true })
   }, [loaded, online, refreshRates])
 
-  // Al entrar a Ahorros, refresca si pasaron más de 6 horas desde la última vez.
+  // Al entrar a Ajustes (donde está el convertidor), refresca si pasaron más de 6 horas.
   useEffect(() => {
-    if (!loaded || tab !== 'savings' || !online) return
+    if (!loaded || tab !== 'settings' || !online) return
     const updatedAt = settingsRef.current.exchangeRatesUpdatedAt
     const stale = !updatedAt || Date.now() - new Date(updatedAt).getTime() > 6 * 60 * 60 * 1000
     if (stale) void refreshRates({ silent: true })
@@ -839,19 +749,6 @@ export default function App() {
               onOpenQuickAdd={openQuickAdd}
             />
           ) : null}
-          {tab === 'savings' ? (
-            <SavingsScreen
-              settings={settings}
-              online={online}
-              ratesRefreshing={ratesRefreshing}
-              onRefreshRates={() => refreshRates({ manual: true })}
-              onAddAccount={handleAddAccount}
-              onRenameAccount={handleRenameAccount}
-              onDeleteAccount={handleDeleteAccount}
-              onAddMovement={handleAddSavingsMovement}
-              onUpdateRates={handleUpdateRates}
-            />
-          ) : null}
           {tab === 'insights' ? (
             <Insights
               transactions={transactions}
@@ -871,6 +768,10 @@ export default function App() {
               settings={settings}
               storage={storage}
               exporting={exporting}
+              online={online}
+              ratesRefreshing={ratesRefreshing}
+              onRefreshRates={() => refreshRates({ manual: true })}
+              onUpdateRates={handleUpdateRates}
               onSaveSettings={handleSaveSettings}
               onThemeChange={(theme) => handleThemeChange(theme)}
               onAddCategory={handleAddCategory}

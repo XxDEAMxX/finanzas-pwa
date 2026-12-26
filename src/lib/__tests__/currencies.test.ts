@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ExchangeRates, SavingsAccount, SavingsMovement } from '../../types'
+import type { ExchangeRates } from '../../types'
 import {
   amountToInputValue,
   convertCurrency,
@@ -12,7 +12,6 @@ import {
   roundMoney,
   unitRate,
 } from '../currencies'
-import { accountBalance, accountMovements, savingsTotals } from '../savings'
 
 const RATES: ExchangeRates = { usdCop: 4000, cadCop: 3000 }
 
@@ -70,39 +69,5 @@ describe('conversión entre monedas', () => {
     expect(formatRateValue(0.731707, 'USD')).toBe('US$ 0,7317')
     expect(formatRateValue(3427.8175, 'COP')).toBe('$ 3.427,82')
     expect(unitRate('COP', 'USD', RATES)).toBeCloseTo(0.00025, 8)
-  })
-})
-
-describe('cuentas de ahorro', () => {
-  const accounts: SavingsAccount[] = [
-    { id: 'acc_cop', name: 'Ahorro COP', currency: 'COP', initialBalance: 500000, createdAt: '2026-12-01T10:00:00.000Z' },
-    { id: 'acc_usd', name: 'Ahorro USD', currency: 'USD', initialBalance: 100, createdAt: '2026-12-01T11:00:00.000Z' },
-    { id: 'acc_cad', name: 'Ahorro CAD', currency: 'CAD', initialBalance: 50, createdAt: '2026-12-01T12:00:00.000Z' },
-  ]
-  const movements: SavingsMovement[] = [
-    { id: 'm1', accountId: 'acc_usd', type: 'deposit', amount: 25.5, date: '2026-12-02', note: '', createdAt: '2026-12-02T10:00:00.000Z' },
-    { id: 'm2', accountId: 'acc_usd', type: 'withdrawal', amount: 0.5, date: '2026-12-03', note: '', createdAt: '2026-12-03T10:00:00.000Z' },
-    { id: 'm3', accountId: 'acc_cad', type: 'withdrawal', amount: 10, date: '2026-12-04', note: '', createdAt: '2026-12-04T10:00:00.000Z' },
-    { id: 'm4', accountId: 'acc_cop', type: 'deposit', amount: 100000, date: '2026-12-05', note: '', createdAt: '2026-12-05T10:00:00.000Z' },
-  ]
-
-  it('calcula el saldo de cada cuenta y ordena sus movimientos', () => {
-    expect(accountBalance(accounts[0], movements)).toBe(600000)
-    expect(accountBalance(accounts[1], movements)).toBe(125)
-    expect(accountBalance(accounts[2], movements)).toBe(40)
-    expect(accountMovements('acc_usd', movements).map((m) => m.id)).toEqual(['m2', 'm1'])
-  })
-
-  it('suma totales por moneda y el total general convertido', () => {
-    const totals = savingsTotals(accounts, movements, 'COP', RATES)
-    expect(totals.native).toEqual({ COP: 600000, USD: 125, CAD: 40 })
-    expect(totals.counts).toEqual({ COP: 1, USD: 1, CAD: 1 })
-    expect(totals.balances).toEqual({ acc_cop: 600000, acc_usd: 125, acc_cad: 40 })
-    // 600.000 + 125*4000 + 40*3000 = 1.220.000
-    expect(totals.totalCop).toBe(1220000)
-    expect(totals.totalDisplay).toBe(1220000)
-
-    const inUsd = savingsTotals(accounts, movements, 'USD', RATES)
-    expect(inUsd.totalDisplay).toBe(305)
   })
 })

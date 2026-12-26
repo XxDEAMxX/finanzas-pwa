@@ -48,26 +48,6 @@ export interface ExchangeRates {
   cadCop: number
 }
 
-export type SavingsMovementType = 'deposit' | 'withdrawal'
-
-export interface SavingsAccount {
-  id: string
-  name: string
-  currency: CurrencyCode
-  initialBalance: number
-  createdAt: string
-}
-
-export interface SavingsMovement {
-  id: string
-  accountId: string
-  type: SavingsMovementType
-  amount: number
-  date: string
-  note: string
-  createdAt: string
-}
-
 export interface Settings {
   userName: string
   /** Presupuesto mensual de gastos totales. null = sin presupuesto. */
@@ -84,10 +64,6 @@ export interface Settings {
   exchangeRatesUpdatedAt: string | null
   /** Origen de las tasas: fuente pública o 'manual'. */
   exchangeRatesSource: string | null
-  /** Cuentas de ahorro por divisa. */
-  savingsAccounts: SavingsAccount[]
-  /** Abonos y retiros de las cuentas de ahorro. */
-  savingsMovements: SavingsMovement[]
 }
 
 export interface BackupFile {
@@ -99,7 +75,7 @@ export interface BackupFile {
   transactions: Transaction[]
 }
 
-export type Tab = 'home' | 'movements' | 'savings' | 'insights' | 'settings'
+export type Tab = 'home' | 'movements' | 'insights' | 'settings'
 
 export type QuickAddKind = 'uber' | 'income' | 'expense'
 

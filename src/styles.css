@@ -412,7 +412,7 @@ p {
   height: 68px;
   padding: 4px;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: stretch;
   background: var(--surface);
   border: 1px solid var(--sidebar-border);
@@ -430,7 +430,7 @@ p {
   border: 0;
   background: transparent;
   color: var(--muted);
-  font-size: 0.59rem;
+  font-size: 0.62rem;
   font-weight: 650;
   letter-spacing: -0.01em;
   padding: 4px 2px;
@@ -438,8 +438,8 @@ p {
 }
 
 .bnav-icon {
-  width: 34px;
-  height: 27px;
+  width: 36px;
+  height: 28px;
   border-radius: 11px;
   display: grid;
   place-items: center;
@@ -5455,7 +5455,7 @@ input[type='date'].input::-webkit-calendar-picker-indicator {
 }
 
 /* ==========================================================================
-   Monedas, ahorros y convertidor
+   Monedas y convertidor
    ========================================================================== */
 
 .amount-head {
@@ -5527,262 +5527,6 @@ input[type='date'].input::-webkit-calendar-picker-indicator {
   transform: translateY(-50%);
   color: var(--muted);
   pointer-events: none;
-}
-
-/* Pantalla de ahorros */
-.savings-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.savings-hero {
-  position: relative;
-  overflow: hidden;
-  padding: 20px;
-  border-radius: 28px;
-  background: var(--hero-bg);
-  color: #fff;
-  box-shadow: var(--hero-shadow);
-}
-
-.savings-hero-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.savings-hero-label {
-  display: block;
-  color: rgba(255, 255, 255, 0.68);
-  font-size: 0.7rem;
-  font-weight: 750;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.savings-total {
-  display: block;
-  margin-top: 6px;
-  color: #fff;
-  font-size: clamp(1.9rem, 7.4vw, 2.7rem);
-  font-weight: 800;
-  letter-spacing: -0.055em;
-  line-height: 1.05;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-.savings-total-sub {
-  margin: 6px 0 0;
-  color: rgba(255, 255, 255, 0.68);
-  font-size: 0.76rem;
-  line-height: 1.4;
-}
-
-.savings-display {
-  display: inline-flex;
-  gap: 3px;
-  padding: 3px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.savings-display-btn {
-  min-width: 44px;
-  height: 30px;
-  padding: 0 9px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.72);
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-}
-
-.savings-display-btn.is-active {
-  background: var(--hero-accent);
-  color: var(--on-accent);
-}
-
-.savings-currency-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 18px;
-}
-
-.savings-currency-tile {
-  min-width: 0;
-  padding: 10px 11px;
-  border-radius: 15px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.savings-currency-name {
-  display: block;
-  color: rgba(255, 255, 255, 0.72);
-  font-size: 0.64rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-}
-
-.savings-currency-name small {
-  display: block;
-  margin-top: 1px;
-  color: rgba(255, 255, 255, 0.5);
-  font-size: 0.56rem;
-  font-weight: 600;
-  letter-spacing: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.savings-currency-tile strong {
-  display: block;
-  margin-top: 6px;
-  color: #fff;
-  font-size: 0.86rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-.savings-currency-tile > small {
-  display: block;
-  margin-top: 2px;
-  color: rgba(255, 255, 255, 0.55);
-  font-size: 0.62rem;
-}
-
-.savings-accounts-section {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.savings-section-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 0 2px;
-}
-
-.section-heading {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 800;
-  letter-spacing: -0.035em;
-}
-
-.savings-empty {
-  gap: 8px;
-}
-
-.savings-empty h3 {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-}
-
-.savings-account-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.savings-account {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 15px 16px;
-}
-
-.savings-account-main {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  min-width: 0;
-}
-
-.savings-account-icon {
-  width: 42px;
-  height: 42px;
-  border-radius: 14px;
-  display: grid;
-  place-items: center;
-  flex: none;
-}
-
-.savings-account-info {
-  min-width: 0;
-  flex: 1;
-}
-
-.savings-account-info h3 {
-  margin: 0;
-  font-size: 0.95rem;
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.savings-account-info span {
-  display: block;
-  margin-top: 2px;
-  color: var(--muted);
-  font-size: 0.68rem;
-  font-weight: 600;
-}
-
-.savings-account-balance {
-  text-align: right;
-  flex: none;
-}
-
-.savings-account-balance strong {
-  display: block;
-  font-size: 0.98rem;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.savings-account-balance small {
-  display: block;
-  margin-top: 2px;
-  color: var(--muted);
-  font-size: 0.66rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.savings-account-actions {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex-wrap: wrap;
-}
-
-.savings-account-actions .btn-sm {
-  min-height: 38px;
-  padding: 0 12px;
-  font-size: 0.76rem;
-}
-
-.savings-account-spacer {
-  flex: 1;
 }
 
 /* Convertidor */
@@ -5902,34 +5646,7 @@ input[type='date'].input::-webkit-calendar-picker-indicator {
   font-weight: 650;
 }
 
-/* Hojas de ahorro y tasas */
-.account-currency-tabs {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.savings-movement-summary {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 13px 15px;
-  border-radius: 17px;
-  background: var(--soft);
-  border: 1px solid var(--line);
-}
-
-.savings-movement-summary strong {
-  font-size: 1.35rem;
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
-}
-
-.savings-movement-summary small {
-  color: var(--muted);
-  font-size: 0.7rem;
-  font-weight: 600;
-}
-
+/* Tasas de cambio */
 .rates-help {
   margin-top: 0;
 }
@@ -5956,25 +5673,6 @@ input[type='date'].input::-webkit-calendar-picker-indicator {
 }
 
 @media (max-width: 380px) {
-  .savings-currency-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .savings-currency-tile {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .savings-currency-tile strong {
-    margin-top: 0;
-  }
-
-  .savings-currency-tile > small {
-    display: none;
-  }
-
   .converter-row {
     grid-template-columns: minmax(0, 1fr) auto;
   }

@@ -1,6 +1,6 @@
 # Ruta · Finanzas personales
 
-App web instalable (PWA) para llevar tu contabilidad personal: **gastos, ingresos, presupuesto y ahorro** en un solo lugar. Si generas ingresos con **Uber**, puedes registrarlos en su propia categoría **viaje por viaje** y seguir tu ganancia real. Funciona sin conexión, guarda todo localmente en tu dispositivo, maneja tus finanzas en **pesos colombianos, dólares americanos y dólares canadienses**, y exporta un archivo **Excel (.xlsx)** real con seis hojas.
+App web instalable (PWA) para llevar tu contabilidad personal: **gastos, ingresos y presupuesto** en un solo lugar. Si generas ingresos con **Uber**, puedes registrarlos en su propia categoría **viaje por viaje** y seguir tu ganancia real. Funciona sin conexión, guarda todo localmente en tu dispositivo, maneja tus finanzas en **pesos colombianos, dólares americanos y dólares canadienses**, y exporta un archivo **Excel (.xlsx)** real con seis hojas.
 
 > **Tus finanzas, en orden.** Sin cuentas, sin servidores, sin enviar tus datos a ninguna parte.
 
@@ -12,15 +12,14 @@ App web instalable (PWA) para llevar tu contabilidad personal: **gastos, ingreso
 - **Tres temas:** **Claro**, **Oscuro** y **Rosa**. Se cambian al instante desde **Ajustes → Apariencia**, se guardan en el dispositivo y se incluyen en las copias de seguridad.
 - **Categorías personalizadas:** las categorías por defecto se conservan y puedes crear las tuyas propias (nombre, tipo gasto/ingreso, ícono y color), editarlas o eliminarlas desde **Ajustes → Categorías**. Se guardan con tus datos y se incluyen en las copias de seguridad.
 - **Tres monedas (COP, USD y CAD):** registra cada movimiento en su moneda y consulta tus finanzas por separado en Inicio, Movimientos y Análisis con el selector de moneda. Los montos en dólares admiten centavos.
-- **Cuentas de ahorro por divisa:** crea cuentas en pesos colombianos, dólares americanos o dólares canadienses, registra abonos y retiros, y mira el **total de cada divisa** y el **ahorro total general** convertido a la moneda que elijas.
-- **Convertidor de monedas:** calcula equivalencias entre COP, USD y CAD con tasas de cambio que se **actualizan automáticamente desde una fuente pública** cuando hay conexión. Si no hay conexión, se usan las últimas tasas guardadas. También puedes editarlas manualmente.
+- **Convertidor de monedas en Ajustes:** calcula equivalencias entre COP, USD y CAD con tasas de cambio que se **actualizan automáticamente desde una fuente pública** cuando hay conexión. Si no hay conexión, se usan las últimas tasas guardadas. También puedes editarlas manualmente.
 - **Registrar en segundos** tus ingresos (Uber, salario, negocio, ventas, bonos, propinas, préstamos, regalos u otros) y tus gastos personales o del trabajo.
 - **Uber como una categoría más (opcional), pensada para registrar viaje por viaje:** cada ingreso que guardes en la categoría **Uber** cuenta automáticamente como **un viaje**. No tienes que escribir número de viajes ni horas. Ruta calcula ingresos de Uber, gastos de trabajo, **ganancia real** (ingresos de Uber − gastos de trabajo), número de viajes, promedio por viaje y margen real. Si no usas Uber, la app funciona igual de completa.
 - **Separar gastos de trabajo y personales:** gasolina, mantenimiento, peajes, parqueadero, lavado, SOAT/tecnomecánica, celular/datos, repuestos; y alimentación, arriendo/hogar, servicios, transporte, salud, educación, ocio, ropa, familia, deudas.
 - **Análisis:** indicadores del mes, presupuesto mensual, gastos por categoría, composición de ingresos, rendimiento de Uber (si lo usas) con meta opcional, y tendencia de 6 meses.
 - **Movimientos:** filtros por tipo, búsqueda por categoría/nota/monto, edición, eliminación con **Deshacer**, agrupación por día y totales del día.
-- **Exportar a Excel** con 6 hojas: Resumen, Movimientos, Uber, Mensual, Categorías y Monedas y ahorros.
-- **Copias de seguridad** en JSON para restaurar o pasar tus datos a otro dispositivo (incluyen preferencias, tema, meta, categorías personalizadas, tasas de cambio y cuentas de ahorro con sus movimientos).
+- **Exportar a Excel** con 6 hojas: Resumen, Movimientos, Uber, Mensual, Categorías y Monedas.
+- **Copias de seguridad** en JSON para restaurar o pasar tus datos a otro dispositivo (incluyen preferencias, tema, meta, categorías personalizadas, tasas de cambio y saldos por divisa con sus movimientos).
 - **PWA instalable en iPhone:** pantalla completa, ícono propio, pantallas de carga de iOS y funcionamiento **offline**.
 
 ### Categorías personalizadas
@@ -30,17 +29,14 @@ App web instalable (PWA) para llevar tu contabilidad personal: **gastos, ingreso
 - Las categorías personalizadas se pueden **editar** (nombre, ícono y color; el tipo no cambia) o **eliminar**. Las categorías por defecto no se modifican y se pueden consultar en “Categorías por defecto”.
 - Si eliminas una categoría que está en uso, sus movimientos se mueven automáticamente a **“Otros”** del mismo tipo.
 
-### Monedas y ahorros
+### Monedas y conversión
 
 - **Elige la moneda de trabajo** con el selector COP / USD / CAD que aparece junto al mes en Inicio, Movimientos y Análisis. Cada moneda lleva sus propias cifras: los movimientos en COP no se mezclan con los de USD o CAD.
 - **Registra movimientos en cualquier divisa:** en el formulario de ingreso o gasto toca la moneda (COP, USD o CAD) antes de escribir el monto. En USD y CAD puedes usar centavos (coma decimal).
-- **Cuentas de ahorro:** entra a **Ahorros → Nueva cuenta**, elige el nombre, la divisa y un saldo inicial opcional. Dentro de cada cuenta puedes **Abonar** o **Retirar** con fecha y nota.
-- **Totales:** la tarjeta superior muestra el **ahorro total general** en la moneda que elijas (COP, USD o CAD) y el total de cada divisa en su moneda nativa. Las cuentas muestran su saldo y su equivalencia en la moneda de visualización.
-- **Convertidor:** escribe un monto, elige las monedas de origen y destino (o invierte con el botón de flechas) y consulta la equivalencia.
-- **Tasas automáticas:** al abrir la app (y al entrar a Ahorros si pasaron más de 6 horas) Ruta consulta una fuente pública de tasas de cambio y actualiza cuántos pesos vale 1 USD y 1 CAD. La tarjeta del convertidor muestra la fecha de actualización y la fuente; con **Actualizar** puedes consultarla en el momento.
+- **Convertidor:** entra a **Ajustes → Convertidor de monedas**, escribe un monto, elige las monedas de origen y destino (o invierte con el botón de flechas) y consulta la equivalencia.
+- **Tasas automáticas:** al abrir la app (y al entrar a Ajustes si pasaron más de 6 horas) Ruta consulta una fuente pública de tasas de cambio y actualiza cuántos pesos vale 1 USD y 1 CAD. La tarjeta del convertidor muestra la fecha de actualización y la fuente; con **Actualizar** puedes consultarla en el momento.
 - **Sin conexión:** si no hay internet o la consulta falla, Ruta **mantiene las últimas tasas guardadas** y lo indica en pantalla. No se pierde nada.
-- **Edición manual:** con **Editar tasas** puedes fijar tú mismo los valores; se guardan como tasas manuales hasta la próxima actualización automática. Las tasas se usan para el total general, las equivalencias y el Excel.
-- **Eliminar una cuenta** pide confirmación y borra también su historial de abonos y retiros. Los movimientos de Inicio/Movimientos no se modifican.
+- **Edición manual:** con **Editar tasas** puedes fijar tú mismo los valores; se guardan como tasas manuales hasta la próxima actualización automática. Las tasas se usan para las equivalencias, los totales por moneda y el Excel.
 
 ### Temas
 
@@ -96,7 +92,7 @@ Ruta es **local-first**: no hay backend ni cuentas.
 - Los movimientos se guardan en **IndexedDB** (`ruta-finanzas`).
 - Se mantiene una **copia espejo en `localStorage`**; si IndexedDB se vacía o no está disponible, la app recupera los datos automáticamente desde esa copia.
 - Al guardar, se solicita **almacenamiento persistente** (`navigator.storage.persist()`) para reducir el riesgo de que el navegador borre los datos por falta de espacio.
-- Tus preferencias (nombre, presupuesto mensual, meta de ingresos Uber, tema, categorías personalizadas, tasas de cambio con su fecha/fuente y cuentas de ahorro) viven en `localStorage` y también se incluyen en la copia de seguridad. La moneda de visualización elegida se recuerda en este dispositivo.
+- Tus preferencias (nombre, presupuesto mensual, meta de ingresos Uber, tema, categorías personalizadas y tasas de cambio con su fecha/fuente) viven en `localStorage` y también se incluyen en la copia de seguridad. La moneda de visualización elegida se recuerda en este dispositivo.
 - En **Ajustes → Tus datos en este dispositivo** ves el estado del almacenamiento y cuántos movimientos tienes guardados.
 
 > **Importante:** los datos viven solo en este dispositivo y en este navegador. Si borras los datos del sitio, desinstalas la app o cambias de teléfono, se pierden. Por eso:
@@ -118,7 +114,7 @@ Desde **Ajustes → Exporta todo a Excel** se genera un archivo `.xlsx` real en 
 | **Uber** | Indicadores de Uber, lista de ingresos de Uber (un viaje por registro) con su monto neto, y gastos de trabajo (convertidos a COP). |
 | **Mensual** | Comparativo mes a mes (rellena meses vacíos) con totales (convertidos a COP). |
 | **Categorías** | Detalle mensual por tipo, ámbito/origen, categoría, movimientos, total y porcentaje (convertidos a COP). |
-| **Monedas y ahorros** | Tasas de cambio, totales de ingresos/gastos por moneda, cuentas de ahorro con saldo y equivalente en COP, y total general. |
+| **Monedas** | Tasas de cambio, totales de ingresos/gastos por moneda y total general convertido a COP. |
 
 - En **Movimientos** cada monto se muestra en su moneda original (COP, USD o CAD) y los totales se separan por divisa. Las hojas de resumen convierten USD y CAD a COP usando las tasas guardadas en la app.
 - Los montos son números reales con formato de moneda, no texto.
@@ -130,7 +126,7 @@ Desde **Ajustes → Exporta todo a Excel** se genera un archivo `.xlsx` real en 
 
 ## Copias de seguridad
 
-- **Crear copia (.json):** descarga/comparte un archivo `Ruta_Respaldo_AAAA-MM-DD.json` con todos los movimientos (incluida su moneda), preferencias, categorías personalizadas, tasas de cambio y cuentas de ahorro.
+- **Crear copia (.json):** descarga/comparte un archivo `Ruta_Respaldo_AAAA-MM-DD.json` con todos los movimientos (incluida su moneda), preferencias, categorías personalizadas y tasas de cambio.
 - **Restaurar copia:** lee un respaldo, valida los registros, pide confirmación y reemplaza los datos actuales. Si el archivo tiene registros inválidos, se omiten y se informa cuántos.
 - El formato del respaldo está versionado (`version: 1`).
 
@@ -158,17 +154,16 @@ ruta-finanzas/
 │  └─ _redirects
 ├─ scripts/generate-assets.mjs  # regenera íconos y splash con sharp
 ├─ src/
-│  ├─ components/             # UI: hojas modales, navegación, gráficas, formulario…
-│  ├─ screens/                # Inicio, Movimientos, Ahorros, Análisis, Ajustes
+│  ├─ components/             # UI: hojas modales, navegación, gráficas, convertidor, formulario…
+│  ├─ screens/                # Inicio, Movimientos, Análisis, Ajustes
 │  ├─ lib/
 │  │  ├─ calc.ts              # resúmenes, ganancia real, tendencias, categorías
 │  │  ├─ categories.ts        # categorías por defecto + íconos/colores para categorías propias
 │  │  ├─ currencies.ts        # COP/USD/CAD: formato, parseo y conversión con tasas
 │  │  ├─ rates.ts             # consulta de tasas públicas (con fuentes de respaldo)
-│  │  ├─ savings.ts           # saldos y totales de cuentas de ahorro por divisa
 │  │  ├─ dates.ts / format.ts # fechas locales y formato COP
 │  │  ├─ storage.ts           # IndexedDB + espejo localStorage + persistencia
-│  │  ├─ excel.ts             # libro Excel de 6 hojas (incluye monedas y ahorros)
+│  │  ├─ excel.ts             # libro Excel de 6 hojas (incluye monedas)
 │  │  ├─ delivery.ts          # descarga/compartir archivos, detección iOS
 │  │  ├─ validate.ts          # normalización de datos y backups
 │  │  └─ __tests__/           # pruebas unitarias (Vitest)
@@ -191,7 +186,7 @@ ruta-finanzas/
 npm test
 ```
 
-66 pruebas que cubren fechas, formato COP, cálculos (balance, ganancia real de Uber, promedios, categorías, tendencias), categorías personalizadas, monedas y conversión (COP/USD/CAD), consulta y respaldo de tasas públicas, cuentas de ahorro y totales por divisa, validación y migración de backups, normalización de temas, almacenamiento con recuperación desde el espejo local y estructura/contenido del Excel.
+64 pruebas que cubren fechas, formato COP, cálculos (balance, ganancia real de Uber, promedios, categorías, tendencias), categorías personalizadas, monedas y conversión (COP/USD/CAD), consulta y respaldo de tasas públicas, validación y migración de backups, normalización de temas, almacenamiento con recuperación desde el espejo local y estructura/contenido del Excel.
 
 ### End-to-end (Playwright)
 
@@ -224,9 +219,9 @@ node e2e/theme-flow.mjs
 # editar, exportar a Excel, eliminar en uso (pasa a Otros) y restaurar respaldo
 node e2e/categories-flow.mjs
 
-# Monedas y ahorros: cuentas en COP/USD/CAD, abonos y retiros, totales por
-# divisa y total general, convertidor, tasas públicas automáticas y fallback
-# sin conexión, movimientos por moneda, respaldo, Excel y persistencia
+# Monedas: finanzas separadas por COP/USD/CAD, convertidor en Ajustes,
+# tasas públicas automáticas y fallback sin conexión, respaldo, Excel y
+# persistencia; sin módulo de Ahorros
 node e2e/currencies-flow.mjs
 ```
 
@@ -236,14 +231,14 @@ Los scripts guardan capturas y archivos de prueba en `/tmp/ruta-shots`. En una m
 
 - `npm run build`: correcto; PWA con ~2 MB precargados y `sw.js` generado.
 - `npm run build:pages` (base `/finanzas-pwa/`): manifest, `start_url`, `scope`, íconos, splash, service worker y fallback offline verificados en Chromium y WebKit; el flujo completo también pasa sirviendo la app bajo `/finanzas-pwa/`.
-- `npm test`: 66/66 pruebas superadas.
+- `npm test`: 64/64 pruebas superadas.
 - Flujo completo móvil: superado en **Chromium** y en **WebKit** (Safari), incluido modo offline y exportación.
 - Escritorio 1440×1000: sin desbordamiento horizontal; descarga directa de Excel.
 - Simulación iOS Share: Excel y JSON compartidos con nombre y MIME correctos; cancelación manejada.
 - Flujo general sin Uber y cambios de categoría (Salario → Uber → Bonos): superado en Chromium y WebKit.
 - Flujo de temas (Claro, Oscuro, Rosa; persistencia, respaldo/restauración y formulario sin guardar): superado en Chromium y WebKit.
 - Flujo de categorías personalizadas (crear, usar, editar, Excel, eliminar en uso y restaurar respaldo): superado en Chromium y WebKit.
-- Flujo de monedas y ahorros (cuentas COP/USD/CAD, abonos/retiros, totales, convertidor, actualización automática de tasas, respaldo sin conexión, movimientos por divisa, Excel y persistencia): superado en Chromium y WebKit.
+- Flujo de monedas (finanzas separadas por COP/USD/CAD, convertidor en Ajustes, actualización automática de tasas, respaldo sin conexión, Excel y persistencia; sin módulo de Ahorros): superado en Chromium y WebKit.
 - Lighthouse (versión de producción): **Performance 99, Accessibility 100, Best Practices 100**.
 - Archivo Excel validado con ExcelJS: 6 hojas, valores correctos, filtros, fórmulas de totales, totales separados por moneda y formatos de moneda/porcentaje.
 
@@ -252,8 +247,8 @@ Los scripts guardan capturas y archivos de prueba en `/tmp/ruta-shots`. En una m
 ## Notas y decisiones
 
 - **Montos por moneda.** COP se guarda en pesos enteros; USD y CAD se guardan con dos decimales. Los ingresos de Uber se registran por el **monto neto recibido** (después de la comisión); si quieres estimar el bruto, puedes anotarlo en la descripción.
-- **Tasas de cambio automáticas con respaldo offline.** Ruta consulta fuentes públicas gratuitas con CORS (primero `open.er-api.com`; si falla, `exchangerate-api.com` y `currency-api`) y guarda las tasas con 4 decimales, la fecha de la última actualización y la fuente. Si no hay conexión o todas las fuentes fallan, conserva las últimas tasas almacenadas. La app no envía datos personales: solo hace la consulta pública de tasas. También puedes fijar tasas manuales en **Ahorros → Editar tasas**.
-- **Ahorros separados de los movimientos.** Las cuentas de ahorro llevan su propio saldo inicial, abonos y retiros; no se crean ni modifican automáticamente desde los ingresos/gastos. El total general de ahorro suma cada cuenta convertida a la moneda de visualización.
+- **Tasas de cambio automáticas con respaldo offline.** Ruta consulta fuentes públicas gratuitas con CORS (primero `open.er-api.com`; si falla, `exchangerate-api.com` y `currency-api`) y guarda las tasas con 4 decimales, la fecha de la última actualización y la fuente. Si no hay conexión o todas las fuentes fallan, conserva las últimas tasas almacenadas. La app no envía datos personales: solo hace la consulta pública de tasas. También puedes fijar tasas manuales en **Ajustes → Convertidor de monedas → Editar tasas**.
+- **Sin módulo de Ahorros por ahora.** La app se enfoca en registrar ingresos y gastos por moneda; el convertidor y las tasas viven en **Ajustes**.
 - **Un ingreso de Uber = un viaje.** El número de viajes es simplemente el conteo de ingresos de la categoría Uber; el promedio por viaje se calcula como ingresos de Uber ÷ número de viajes. No se piden horas ni número de viajes por registro.
 - **Categorías de ingreso:** Uber, Salario, Negocio, Ventas, Bonos, Propinas, Préstamo, Regalo y Otros. Los ingresos de Uber son los que usan la categoría Uber; los demás son “otros ingresos”.
 - **Ganancia real de Uber** = ingresos de Uber − gastos marcados como “Trabajo Uber”. Los gastos personales no se descuentan de esa métrica, pero sí del balance general.

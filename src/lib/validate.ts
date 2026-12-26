@@ -6,8 +6,6 @@ import type {
   ExpenseScope,
   IncomeSource,
   PaymentMethod,
-  SavingsAccount,
-  SavingsMovement,
   Settings,
   ThemeName,
   Transaction,
@@ -21,7 +19,6 @@ import {
 } from './categories'
 import {
   DEFAULT_EXCHANGE_RATES,
-  isCurrencyCode,
   normalizeCurrency,
   roundMoney,
   roundRate,
@@ -43,8 +40,6 @@ export const DEFAULT_SETTINGS: Settings = {
   exchangeRates: { ...DEFAULT_EXCHANGE_RATES },
   exchangeRatesUpdatedAt: null,
   exchangeRatesSource: null,
-  savingsAccounts: [],
-  savingsMovements: [],
 }
 
 export const MAX_CUSTOM_CATEGORIES = 80
@@ -123,73 +118,6 @@ export function normalizeExchangeRates(raw: unknown): ExchangeRates {
   }
 }
 
-export function normalizeSavingsAccounts(raw: unknown): SavingsAccount[] {
-  if (!Array.isArray(raw)) return []
-  const result: SavingsAccount[] = []
-  const ids = new Set<string>()
-  for (const item of raw) {
-    if (!isRecord(item)) continue
-    if (!isCurrencyCode(item.currency)) continue
-    const name = typeof item.name === 'string' ? item.name.trim().slice(0, 40) : ''
-    if (!name) continue
-    let id = typeof item.id === 'string' ? item.id.trim().slice(0, 80) : ''
-    if (!id) id = `acc_${newId()}`
-    else if (ids.has(id) || !id.startsWith('acc_')) continue
-    const initialRaw = typeof item.initialBalance === 'string' ? Number(item.initialBalance) : item.initialBalance
-    const initial =
-      typeof initialRaw === 'number' && Number.isFinite(initialRaw) && initialRaw >= 0
-        ? roundMoney(Math.min(initialRaw, 9_999_999_999), item.currency)
-        : 0
-    ids.add(id)
-    result.push({
-      id,
-      name,
-      currency: item.currency,
-      initialBalance: initial,
-      createdAt: cleanIsoDate(item.createdAt, new Date().toISOString()),
-    })
-    if (result.length >= 50) break
-  }
-  return result
-}
-
-export function normalizeSavingsMovements(
-  raw: unknown,
-  accounts: SavingsAccount[],
-): SavingsMovement[] {
-  if (!Array.isArray(raw)) return []
-  const accountMap = new Map(accounts.map((a) => [a.id, a]))
-  const result: SavingsMovement[] = []
-  const ids = new Set<string>()
-  for (const item of raw) {
-    if (!isRecord(item)) continue
-    if (item.type !== 'deposit' && item.type !== 'withdrawal') continue
-    if (typeof item.accountId !== 'string') continue
-    const account = accountMap.get(item.accountId)
-    if (!account) continue
-    const amountRaw = typeof item.amount === 'string' ? Number(item.amount) : item.amount
-    if (typeof amountRaw !== 'number' || !Number.isFinite(amountRaw)) continue
-    const amount = roundMoney(amountRaw, account.currency)
-    if (amount <= 0 || amount > 9_999_999_999) continue
-    if (!isValidDateKey(item.date)) continue
-    let id = typeof item.id === 'string' ? item.id.trim().slice(0, 80) : ''
-    if (!id) id = `mov_${newId()}`
-    else if (ids.has(id) || !id.startsWith('mov_')) continue
-    ids.add(id)
-    result.push({
-      id,
-      accountId: account.id,
-      type: item.type,
-      amount,
-      date: item.date,
-      note: typeof item.note === 'string' ? item.note.trim().slice(0, 120) : '',
-      createdAt: cleanIsoDate(item.createdAt, new Date().toISOString()),
-    })
-    if (result.length >= 5000) break
-  }
-  return result
-}
-
 export function normalizeSettings(raw: unknown): Settings {
   if (!isRecord(raw)) return { ...DEFAULT_SETTINGS }
   const userName =
@@ -212,8 +140,6 @@ export function normalizeSettings(raw: unknown): Settings {
     typeof raw.exchangeRatesSource === 'string' && raw.exchangeRatesSource.trim()
       ? raw.exchangeRatesSource.trim().slice(0, 80)
       : null
-  const savingsAccounts = normalizeSavingsAccounts(raw.savingsAccounts)
-  const savingsMovements = normalizeSavingsMovements(raw.savingsMovements, savingsAccounts)
   return {
     userName,
     monthlyBudget,
@@ -223,8 +149,6 @@ export function normalizeSettings(raw: unknown): Settings {
     exchangeRates,
     exchangeRatesUpdatedAt,
     exchangeRatesSource,
-    savingsAccounts,
-    savingsMovements,
   }
 }
 
