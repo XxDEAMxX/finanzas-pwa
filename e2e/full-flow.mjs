@@ -73,8 +73,11 @@ assert.ok((await text('.hero-stats')).includes('-$ 1.058.400'), 'gastos hero');
 assert.ok((await text('.hero-stats')).includes('18%'), 'ahorro hero');
 // Inicio debe ser práctico: accesos rápidos, balance y últimos movimientos.
 const quickTextHome = await text('.home-quick');
-assert.ok(quickTextHome.includes('Ingreso') && quickTextHome.includes('Gasto') && quickTextHome.includes('Uber'), 'accesos rápidos: ' + quickTextHome);
-assert.ok(quickTextHome.indexOf('Ingreso') < quickTextHome.indexOf('Gasto') && quickTextHome.indexOf('Gasto') < quickTextHome.indexOf('Uber'), 'orden de accesos rápidos');
+assert.ok(quickTextHome.includes('Ingreso') && quickTextHome.includes('Gasto'), 'accesos rápidos: ' + quickTextHome);
+assert.ok(!quickTextHome.includes('Uber'), 'sin acceso directo a Uber en Inicio: ' + quickTextHome);
+assert.ok(quickTextHome.indexOf('Ingreso') < quickTextHome.indexOf('Gasto'), 'orden de accesos rápidos');
+assert.equal(await page.locator('.home-quick .quick-btn').count(), 2, 'solo dos accesos rápidos en Inicio');
+assert.equal(await page.locator('.home-quick .q-uber').count(), 0, 'sin botón Uber en Inicio');
 assert.equal(await page.locator('.income-main-card').count(), 0, 'sin tarjeta de ingresos detallada en Inicio');
 assert.equal(await page.locator('.budget-card').count(), 0, 'sin presupuesto en Inicio');
 assert.equal(await page.locator('.cats-card').count(), 0, 'sin categorías de gasto en Inicio');

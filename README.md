@@ -8,7 +8,7 @@ App web instalable (PWA) para llevar tu contabilidad personal: **gastos, ingreso
 
 ## ¿Qué puedes hacer?
 
-- **Inicio práctico y rápido:** nada de tarjetas de más. Al abrir la app tienes los accesos rápidos **Ingreso / Gasto / Uber**, el balance del mes y tus últimos movimientos. El presupuesto, los desgloses y el rendimiento de Uber están en **Análisis**.
+- **Inicio práctico y rápido (sin Uber a la vista):** al abrir la app solo ves los accesos rápidos **Ingreso / Gasto**, el balance del mes y tus últimos movimientos. Así, quien no usa Uber no se siente invadido. Al pulsar **+** o elegir la categoría **Uber** en un ingreso siguen disponibles los viajes, horas y la ganancia real; el presupuesto, los desgloses y el **Rendimiento Uber** están en **Análisis**, y la meta de Uber en **Ajustes**.
 - **Tres temas:** **Claro**, **Oscuro** y **Rosa**. Se cambian al instante desde **Ajustes → Apariencia**, se guardan en el dispositivo y se incluyen en las copias de seguridad.
 - **Registrar en segundos** tus ingresos (Uber, salario, negocio, ventas, bonos, propinas, préstamos, regalos u otros) y tus gastos personales o del trabajo.
 - **Uber como una categoría más (opcional):** si registras un ingreso en la categoría **Uber**, puedes añadir viajes y horas; Ruta calcula tus ingresos de Uber, gastos de trabajo, **ganancia real** (ingresos de Uber − gastos de trabajo), promedio por viaje, promedio por hora y margen real. Si no usas Uber, la app funciona igual de completa.

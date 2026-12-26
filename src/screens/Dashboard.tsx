@@ -1,12 +1,4 @@
-import {
-  ArrowRight,
-  Bike,
-  ReceiptText,
-  Share,
-  Sparkles,
-  TrendingDown,
-  Wallet,
-} from 'lucide-react'
+import { ArrowRight, ReceiptText, Sparkles, TrendingDown, Wallet } from 'lucide-react'
 import type { QuickAddKind, Settings, Tab, Transaction } from '../types'
 import { getMonthTransactions, sortTransactionsDesc, summarize } from '../lib/calc'
 import { monthLabel, monthLabelCapitalized } from '../lib/dates'
@@ -97,20 +89,6 @@ export function Dashboard({
               <small>Comida, servicios…</small>
             </span>
           </button>
-          <button
-            type="button"
-            className="quick-btn"
-            onClick={() => onQuickAdd('uber')}
-            aria-label="Registrar ingreso de Uber"
-          >
-            <span className="q-ico q-uber" aria-hidden="true">
-              <Bike size={21} strokeWidth={2.3} />
-            </span>
-            <span className="q-text">
-              <strong>Uber</strong>
-              <small>Registrar ingreso</small>
-            </span>
-          </button>
         </div>
 
         {allEmpty ? (
@@ -156,7 +134,7 @@ export function Dashboard({
               </h2>
               <p className="welcome-text">
                 Anota tus ingresos y cada gasto con los botones de arriba. Ruta calcula tu
-                balance, tu ahorro y, si ganas con Uber, tu ganancia real.
+                balance y tu ahorro al instante.
               </p>
             </div>
           </section>
@@ -253,14 +231,6 @@ export function Dashboard({
           </>
         )}
       </div>
-
-      {/* Enlace de consejo solo en la primera visita, debajo del bloque principal */}
-      {allEmpty ? (
-        <p className="welcome-tip">
-          <Share size={14} aria-hidden="true" />
-          Consejo: en Safari toca Compartir → “Agregar a inicio” para usarla como app.
-        </p>
-      ) : null}
     </div>
   )
 }
